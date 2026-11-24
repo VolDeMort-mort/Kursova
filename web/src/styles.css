@@ -1,0 +1,281 @@
+/* Токени інтерфейсу з дизайну «Варіант 1». Кольори знаків — у src/config.ts. */
+:root {
+  --bg: #f3f4ef;
+  --surface: #ffffff;
+  --ink: #1c2328;
+  --ink-2: #3d464d;
+  --muted: #5b646b;
+  --line: #c9cec6;
+  --line-2: #d6dad2;
+  --map-bg: #edf0e3;
+  --accent-bg: #dce8f4;
+  --accent-ink: #0e3a63;
+  --accent-line: #9dbfe0;
+  --focus: #1f6fb0;
+  --pause-bg: #fbf1dc;
+  --pause-line: #e8c983;
+  --pause-ink: #7a4f00;
+  --pause-dot: #c27a00;
+  --live-dot: #2f9e5b;
+  --sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --shadow: 0 6px 24px rgba(28, 35, 40, 0.16);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.4 var(--sans);
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  margin: 0;
+}
+
+/* --- Розмітка сторінки ---------------------------------------------------------------- */
+
+.app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 20px 16px;
+}
+
+.map-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 300px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--map-bg);
+}
+
+#map {
+  position: absolute;
+  inset: 0;
+}
+
+#map-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#map-overlay > * {
+  pointer-events: auto;
+}
+
+/* --- Панель інструментів ------------------------------------------------------------- */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.tool-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+.tool-btn,
+.icon-btn,
+.live-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.tool-btn {
+  padding: 0 14px;
+  font-weight: 500;
+}
+
+.icon-btn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.icon-btn.ghost {
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  background: transparent;
+  border: none;
+  color: var(--ink-2);
+}
+
+.tool-btn.active,
+.icon-btn.active {
+  background: var(--accent-bg);
+  color: var(--accent-ink);
+  border-color: var(--accent-line);
+}
+
+.tool-btn:hover,
+.icon-btn:hover,
+.live-btn:hover {
+  border-color: var(--muted);
+}
+
+.live-btn {
+  padding: 0 12px;
+  font: 500 13px var(--mono);
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--live-dot);
+}
+
+.live-btn.paused {
+  background: var(--pause-bg);
+  color: var(--pause-ink);
+  border-color: var(--pause-line);
+}
+
+.live-btn.paused .live-dot {
+  background: var(--pause-dot);
+}
+
+/* --- Панелі -------------------------------------------------------------------------- */
+
+.panel {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  width: 320px;
+  max-width: calc(100% - 24px);
+  max-height: min(380px, calc(100% - 24px));
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* --- Елементи керування карти -------------------------------------------------------- */
+
+.north-arrow {
+  top: 12px;
+  right: 12px;
+  padding: 4px 6px 2px;
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 6px;
+}
+
+.north-arrow svg {
+  display: block;
+  transform-origin: 50% 40%;
+}
+
+.ol-scale-line {
+  left: auto;
+  right: 12px;
+  bottom: 12px;
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 4px;
+}
+
+.ol-scale-line-inner {
+  border-color: var(--ink);
+  color: var(--ink);
+  font: 11px var(--mono);
+}
+
+.ol-attribution {
+  bottom: 12px;
+  left: 12px;
+  right: auto;
+}
+
+@media (max-width: 600px) {
+  .app {
+    padding: 8px 8px 8px;
+  }
+  .spacer {
+    display: none;
+  }
+}

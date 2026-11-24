@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Адаптивна карта обʼєктів з радара</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+    />
+  </head>
+  <body>
+    <h1 class="visually-hidden">Карта обстановки</h1>
+    <div class="app">
+      <div id="toolbar"></div>
+      <div class="map-wrap">
+        <div
+          id="map"
+          role="application"
+          aria-label="Карта обʼєктів, виявлених радаром. Колесо миші змінює масштаб, перетягування зсуває карту"
+        ></div>
+        <div id="map-overlay"></div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

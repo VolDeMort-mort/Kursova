@@ -1,0 +1,20 @@
+{
+  "name": "radar-map-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:ws": "vite --mode ws",
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "milsymbol": "^3.0.2",
+    "ol": "^10.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "~5.7.2",
+    "vite": "^6.0.7"
+  }
+}
