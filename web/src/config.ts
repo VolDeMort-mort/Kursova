@@ -103,6 +103,8 @@ export const FONTS = {
 export const TIMING = {
   /** Скільки секунд обʼєкт вважається «новим». */
   newKeepSec: 60,
+  focusMs: 5000,
+  focusAnimationMs: 600,
 };
 
 /** Скільки попередніх позицій зберігати для кожного обʼєкта. */
@@ -114,5 +116,6 @@ export const MAP = {
   homeExtent: [32.0, 49.5, 32.4, 49.7] as [number, number, number, number],
   minZoom: 7,
   maxZoom: 17,
+  focusZoom: 13,
 };
 

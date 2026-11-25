@@ -8,6 +8,8 @@ export interface ToolbarHandlers {
   zoomIn(): void;
   zoomOut(): void;
   home(): void;
+  suggest(query: string): { id: string; label: string }[];
+  search(query: string): boolean;
 }
 
 export interface Toolbar {
@@ -42,12 +44,90 @@ export function createToolbar(h: ToolbarHandlers): Toolbar {
     panelGroup.append(btn);
   }
 
-  // Пошук ще не реалізовано: іконка — неактивна заглушка.
+  const searchInput = el('input', {
+    type: 'search',
+    class: 'track-search-input',
+    'aria-label': 'Номер треку або тип обʼєкта',
+    placeholder: 'Номер треку або тип',
+    autocomplete: 'off',
+  });
+  const searchResults = el('ul', { class: 'track-search-results', 'aria-label': 'Збіги пошуку', hidden: true });
+  const searchStatus = el('span', { class: 'track-search-status', 'aria-live': 'polite' });
+  const searchBody = el('div', { id: 'track-search-body', class: 'track-search-body', hidden: true },
+    searchInput, searchResults, searchStatus);
+  let statusTimer: number | undefined;
+
+  function clearSearchStatus() {
+    window.clearTimeout(statusTimer);
+    searchStatus.textContent = '';
+  }
+
+  function closeSearch() {
+    searchBody.hidden = true;
+    searchInput.value = '';
+    searchResults.replaceChildren();
+    searchResults.hidden = true;
+    clearSearchStatus();
+    searchBtn.setAttribute('aria-expanded', 'false');
+    searchBtn.focus();
+  }
+
+  function submitSearch(query: string) {
+    clearSearchStatus();
+    searchResults.hidden = true;
+    searchInput.focus();
+    if (!h.search(query)) {
+      searchStatus.textContent = 'Не знайдено';
+      statusTimer = window.setTimeout(clearSearchStatus, 2000);
+    }
+  }
+
+  searchInput.addEventListener('input', () => {
+    clearSearchStatus();
+    const suggestions = h.suggest(searchInput.value);
+    searchResults.replaceChildren(...suggestions.map(({ id, label }) => el('li', {},
+      el('button', { type: 'button', onclick: () => {
+        searchInput.value = id;
+        submitSearch(id);
+      } }, label),
+    )));
+    searchResults.hidden = suggestions.length === 0;
+  });
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      submitSearch(searchInput.value);
+    }
+  });
   const searchBtn = el(
     'button',
-    { type: 'button', class: 'icon-btn', 'aria-label': 'Пошук (у розробці)', title: 'Пошук — у розробці', disabled: true },
+    {
+      type: 'button',
+      class: 'icon-btn',
+      'aria-label': 'Пошук обʼєктів',
+      title: 'Пошук обʼєктів',
+      'aria-expanded': 'false',
+      'aria-controls': searchBody.id,
+      onclick: () => {
+        if (!searchBody.hidden) {
+          closeSearch();
+          return;
+        }
+        searchBody.hidden = false;
+        searchBtn.setAttribute('aria-expanded', 'true');
+        searchInput.focus();
+      },
+    },
     icon('search'),
   );
+  const searchGroup = el('div', { class: 'track-search' }, searchBtn, searchBody);
+  searchGroup.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !searchBody.hidden && !e.isComposing) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeSearch();
+    }
+  });
 
   // Стан РЛС / годинник: клік — пауза / продовження.
   const liveDot = el('span', { class: 'live-dot', 'aria-hidden': 'true' });
@@ -89,7 +169,7 @@ export function createToolbar(h: ToolbarHandlers): Toolbar {
     'div',
     { class: 'toolbar', role: 'toolbar', 'aria-label': 'Інструменти карти' },
     panelGroup,
-    searchBtn,
+    searchGroup,
     el('div', { class: 'spacer' }),
     liveBtn,
     zoomGroup,

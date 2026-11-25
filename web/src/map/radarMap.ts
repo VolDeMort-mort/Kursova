@@ -1,5 +1,6 @@
 import Feature from 'ol/Feature';
 import OlMap from 'ol/Map';
+import Overlay from 'ol/Overlay';
 import View from 'ol/View';
 import Control from 'ol/control/Control';
 import ScaleLine from 'ol/control/ScaleLine';
@@ -13,13 +14,15 @@ import { fromLonLat, toLonLat, transformExtent } from 'ol/proj';
 import OSM from 'ol/source/OSM';
 import VectorSource from 'ol/source/Vector';
 import { computeScene, type SceneView } from '../adaptive/computeScene';
-import { MAP } from '../config';
-import type { Store } from '../store/store';
+import { MAP, TIMING } from '../config';
+import type { Store, TrackedObject } from '../store/store';
 import { objectStyle, radarStyle, ringStyle } from './styles';
+import { symbolImage } from './symbols';
 
 export interface RadarMap {
   zoomBy(delta: number): void;
   home(): void;
+  focusOn(id: string): boolean;
 }
 
 const NORTH_ARROW_SVG =
@@ -113,6 +116,35 @@ export function createRadarMap(target: HTMLElement, store: Store, zonesGeoJson: 
     });
   home(0);
 
+  const focusFrame = document.createElement('div');
+  focusFrame.className = 'focus-frame';
+  focusFrame.setAttribute('aria-hidden', 'true');
+  const focusOverlay = new Overlay({
+    className: 'ol-overlay-container focus-frame-overlay',
+    element: focusFrame,
+    positioning: 'center-center',
+    stopEvent: false,
+  });
+  map.addOverlay(focusOverlay);
+
+  let focusedId: string | undefined;
+  let focusTimer: number | undefined;
+
+  const clearFocus = () => {
+    window.clearTimeout(focusTimer);
+    focusTimer = undefined;
+    focusedId = undefined;
+    focusOverlay.setPosition(undefined);
+  };
+
+  const placeFocusFrame = (object: TrackedObject) => {
+    const { width, height, anchor } = symbolImage(object.aff, object.dim, object.kind);
+    focusFrame.style.width = `${width + 28}px`;
+    focusFrame.style.height = `${height + 28}px`;
+    focusOverlay.setOffset([width / 2 - anchor.x, height / 2 - anchor.y]);
+    focusOverlay.setPosition(fromLonLat([object.lon, object.lat]));
+  };
+
   // --- Синхронізація зі store -------------------------------------------------------------
   const features = new Map<string, Feature<Point>>();
 
@@ -151,6 +183,11 @@ export function createRadarMap(target: HTMLElement, store: Store, zonesGeoJson: 
       }
     }
     objectsLayer.changed();
+    if (focusedId !== undefined) {
+      const object = store.get(focusedId);
+      if (object) placeFocusFrame(object);
+      else clearFocus();
+    }
   };
   store.subscribe(sync);
   map.on('moveend', sync);
@@ -158,6 +195,24 @@ export function createRadarMap(target: HTMLElement, store: Store, zonesGeoJson: 
   // --- Публічний API ----------------------------------------------------------------------
   return {
     home: () => home(),
+    focusOn(id) {
+      const object = store.get(id);
+      if (!object) return false;
+
+      view.cancelAnimations();
+      view.animate({
+        center: fromLonLat([object.lon, object.lat]),
+        zoom: Math.max(view.getZoom() ?? MAP.focusZoom, MAP.focusZoom),
+        duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 0
+          : TIMING.focusAnimationMs,
+      });
+      clearFocus();
+      focusedId = id;
+      placeFocusFrame(object);
+      focusTimer = window.setTimeout(clearFocus, TIMING.focusMs);
+      return true;
+    },
     zoomBy(delta) {
       const z = (view.getZoom() ?? 0) + delta;
       view.animate({ zoom: Math.min(MAP.maxZoom, Math.max(MAP.minZoom, z)), duration: 250 });
