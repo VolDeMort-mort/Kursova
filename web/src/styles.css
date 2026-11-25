@@ -99,6 +99,39 @@ input:focus-visible {
   pointer-events: auto;
 }
 
+.focus-frame-overlay {
+  /* OpenLayers задає pointer-events: auto безпосередньо на контейнері. */
+  pointer-events: none !important;
+}
+
+.focus-frame {
+  color: var(--accent-ink);
+  background:
+    linear-gradient(currentColor 0 0) top left / 12px 2px,
+    linear-gradient(currentColor 0 0) top left / 2px 12px,
+    linear-gradient(currentColor 0 0) top right / 12px 2px,
+    linear-gradient(currentColor 0 0) top right / 2px 12px,
+    linear-gradient(currentColor 0 0) bottom left / 12px 2px,
+    linear-gradient(currentColor 0 0) bottom left / 2px 12px,
+    linear-gradient(currentColor 0 0) bottom right / 12px 2px,
+    linear-gradient(currentColor 0 0) bottom right / 2px 12px;
+  background-repeat: no-repeat;
+  animation: focus-pulse 1s ease-in-out infinite;
+}
+
+@keyframes focus-pulse {
+  50% {
+    transform: scale(1.12);
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .focus-frame {
+    animation: none;
+  }
+}
+
 /* --- Панель інструментів ------------------------------------------------------------- */
 
 .toolbar {
@@ -116,6 +149,59 @@ input:focus-visible {
 
 .spacer {
   flex: 1 1 auto;
+}
+
+.track-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.track-search-body {
+  position: relative;
+  min-width: 0;
+}
+
+.track-search-input {
+  width: 210px;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.track-search-results,
+.track-search-status:not(:empty) {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 4px);
+  inset-inline: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+}
+
+.track-search-results button {
+  width: 100%;
+  padding: 6px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+}
+
+.track-search-results button:hover,
+.track-search-results button:focus-visible {
+  background: var(--accent-bg);
+}
+
+.track-search-status:empty {
+  position: absolute;
 }
 
 .tool-btn,
