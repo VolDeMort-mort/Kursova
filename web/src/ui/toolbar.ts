@@ -1,3 +1,4 @@
+import { EVENTS_UI } from '../config';
 import { el, icon } from './dom';
 
 export type PanelName = 'layers' | 'events' | 'help';
@@ -16,6 +17,8 @@ export interface Toolbar {
   element: HTMLElement;
   setActivePanel(name: PanelName | null): void;
   setLive(paused: boolean, time: string): void;
+  /** Лічильник свіжих подій на кнопці «Події»: 0 ховає його, загроза фарбує в червоне. */
+  setEventsBadge(count: number, hasThreat: boolean): void;
 }
 
 const PANEL_LABELS: [PanelName, string][] = [
@@ -27,6 +30,7 @@ const PANEL_LABELS: [PanelName, string][] = [
 /** Єдиний рядок інструментів над картою (дизайн: «Варіант 1»). */
 export function createToolbar(h: ToolbarHandlers): Toolbar {
   const panelButtons = new Map<PanelName, HTMLButtonElement>();
+  const eventsBadge = el('span', { class: 'tool-badge', 'aria-hidden': 'true', hidden: true });
 
   const panelGroup = el('div', { class: 'tool-group', role: 'group', 'aria-label': 'Панелі' });
   for (const [name, label] of PANEL_LABELS) {
@@ -39,6 +43,7 @@ export function createToolbar(h: ToolbarHandlers): Toolbar {
         onclick: () => h.togglePanel(name),
       },
       el('span', {}, label),
+      name === 'events' && eventsBadge,
     );
     panelButtons.set(name, btn);
     panelGroup.append(btn);
@@ -192,6 +197,19 @@ export function createToolbar(h: ToolbarHandlers): Toolbar {
           ? `Пауза, ${time}. Продовжити оновлення радара`
           : `РЛС, ${time}. Призупинити оновлення`,
       );
+    },
+    setEventsBadge(count, hasThreat) {
+      const btn = panelButtons.get('events');
+      eventsBadge.hidden = count === 0;
+      eventsBadge.textContent = String(count);
+      eventsBadge.style.background = hasThreat ? EVENTS_UI.badgeThreatBg : EVENTS_UI.badgeBg;
+      eventsBadge.style.color = hasThreat ? EVENTS_UI.badgeThreatInk : EVENTS_UI.badgeInk;
+      if (count === 0) btn?.removeAttribute('aria-label');
+      else
+        btn?.setAttribute(
+          'aria-label',
+          `Події: ${count} за останню хвилину${hasThreat ? ', є загроза' : ''}`,
+        );
     },
   };
 }

@@ -317,6 +317,164 @@ input:focus-visible {
   gap: 10px;
 }
 
+/* Лічильник свіжих подій на кнопці «Події». Кольори задає toolbar.ts з config.ts. */
+.tool-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font: 600 11px/18px var(--mono);
+  text-align: center;
+}
+
+.tool-badge[hidden] {
+  display: none;
+}
+
+/* --- Панель «Події» ------------------------------------------------------------------ */
+
+/* Дозволяє журналу прокручуватися всередині панелі, а не розтягувати її. */
+.events-body {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.events-counters {
+  display: flex;
+  gap: 8px;
+}
+
+.events-counter {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.events-counter strong {
+  font: 600 18px var(--mono);
+}
+
+.events-caption {
+  margin: -6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.events-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.events-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.events-list.log {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.event-row {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 6px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+
+.event-row.fresh {
+  background: var(--event-fresh-bg);
+}
+
+.event-row:hover,
+.event-row:focus-visible {
+  background: var(--accent-bg);
+}
+
+.event-time {
+  font: 12px var(--mono);
+  color: var(--muted);
+}
+
+.event-kind {
+  padding: 1px 5px;
+  border-radius: 3px;
+  font: 600 10px var(--mono);
+  letter-spacing: 0.04em;
+}
+
+.event-text {
+  font-size: 13px;
+}
+
+.events-empty {
+  padding: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.events-log-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.events-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.events-filter button,
+.events-link {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.events-filter button[aria-pressed='true'] {
+  background: var(--accent-bg);
+  color: var(--accent-ink);
+  border-color: var(--accent-line);
+}
+
+.events-link {
+  align-self: flex-start;
+}
+
+.events-status {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.events-status:empty {
+  display: none;
+}
+
 button:disabled {
   opacity: 0.45;
   cursor: default;

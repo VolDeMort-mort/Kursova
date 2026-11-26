@@ -7,5 +7,5 @@ const emptyPanel = (title: string): PanelView => ({
 });
 
 export const layersPanel = () => emptyPanel('Шари');
-export const eventsPanel = () => emptyPanel('Події');
 export const helpPanel = () => emptyPanel('Довідка');
+export { eventsPanel } from './eventsPanel';
