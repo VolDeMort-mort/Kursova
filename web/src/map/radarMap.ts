@@ -16,7 +16,7 @@ import VectorSource from 'ol/source/Vector';
 import { computeScene, type SceneView } from '../adaptive/computeScene';
 import { MAP, TIMING } from '../config';
 import type { Store, TrackedObject } from '../store/store';
-import { objectStyle, radarStyle, ringStyle } from './styles';
+import { createObjectStyle, radarStyle, ringStyle } from './styles';
 import { symbolImage } from './symbols';
 
 export interface RadarMap {
@@ -68,10 +68,14 @@ export function createRadarMap(target: HTMLElement, store: Store, zonesGeoJson: 
   });
 
   // --- Обʼєкти ----------------------------------------------------------------------------
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const objectsSource = new VectorSource<Feature<Point>>();
   const objectsLayer = new VectorLayer({
     source: objectsSource,
-    style: objectStyle,
+    style: createObjectStyle({
+      ageSec: (o) => store.ageSec(o),
+      reducedMotion: () => reducedMotion.matches,
+    }),
     zIndex: 10,
     updateWhileAnimating: true,
     updateWhileInteracting: true,
@@ -145,6 +149,27 @@ export function createRadarMap(target: HTMLElement, store: Store, zonesGeoJson: 
     focusOverlay.setPosition(fromLonLat([object.lon, object.lat]));
   };
 
+  // --- Анімація кільця нових обʼєктів -----------------------------------------------------
+  // Дані приходять раз на секунду, а кільце, що звужується, має змінюватися щокадру.
+  // Цикл іде, лише поки є обʼєкти молодші за TIMING.newRingSec і немає паузи.
+  let ringFrame = 0;
+  const hasShrinkingRings = () =>
+    !reducedMotion.matches &&
+    store.objects().some((o) => store.ageSec(o) < TIMING.newRingSec);
+  const animateRings = () => {
+    if (store.isPaused() || !hasShrinkingRings()) {
+      ringFrame = 0;
+      return;
+    }
+    objectsLayer.changed();
+    ringFrame = requestAnimationFrame(animateRings);
+  };
+  const startRingAnimation = () => {
+    if (!ringFrame && !store.isPaused() && hasShrinkingRings()) {
+      ringFrame = requestAnimationFrame(animateRings);
+    }
+  };
+
   // --- Синхронізація зі store -------------------------------------------------------------
   const features = new Map<string, Feature<Point>>();
 
@@ -183,6 +208,7 @@ export function createRadarMap(target: HTMLElement, store: Store, zonesGeoJson: 
       }
     }
     objectsLayer.changed();
+    startRingAnimation();
     if (focusedId !== undefined) {
       const object = store.get(focusedId);
       if (object) placeFocusFrame(object);
