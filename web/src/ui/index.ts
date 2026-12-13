@@ -5,6 +5,7 @@ import type { Store } from '../store/store';
 import { hhmmss } from './dom';
 import { PanelHost } from './panelHost';
 import { eventsPanel, helpPanel, layersPanel } from './panels';
+import { ThreatToast } from './threatToast';
 import { createToolbar } from './toolbar';
 
 export interface UiDeps {
@@ -56,12 +57,17 @@ export function createUi({ toolbarHost, overlayHost, map, store, feed }: UiDeps)
 
   const panels = new PanelHost(
     overlayHost,
-    { layers: layersPanel(), events: eventsPanel(), help: helpPanel() },
+    { layers: layersPanel(map), events: eventsPanel(), help: helpPanel() },
     (name) => toolbar.setActivePanel(name),
   );
 
   const refresh = () => toolbar.setLive(store.isPaused(), hhmmss(store.lastMessageTime()));
-  store.subscribe(refresh);
+  const threatToast = new ThreatToast(overlayHost, (id) => map.focusOn(id));
+  store.subscribe(({ newEvents }) => {
+    refresh();
+    const latestThreat = newEvents.filter((event) => event.kind === 'threat').pop();
+    if (latestThreat) threatToast.show(latestThreat);
+  });
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && panels.current()) {

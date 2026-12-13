@@ -99,6 +99,82 @@ input:focus-visible {
   pointer-events: auto;
 }
 
+.cluster-list {
+  width: max-content;
+  max-width: min(250px, 65vw);
+  max-height: min(220px, 36vh);
+  overflow: auto;
+  margin: 0;
+  padding: 6px 10px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+
+.cluster-list li + li {
+  margin-top: 3px;
+}
+
+.threat-toast:not([hidden]) {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 10px;
+  color: #fff;
+  background: #8d2424;
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  animation: threat-toast-in 160ms ease-out;
+}
+
+.threat-toast-message {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  overflow-wrap: anywhere;
+}
+
+.threat-toast button {
+  display: inline-flex;
+  min-height: 32px;
+  min-width: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}
+
+.threat-toast button:focus-visible {
+  outline-color: #fff;
+}
+
+@keyframes threat-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .threat-toast:not([hidden]) {
+    animation: none;
+  }
+}
+
 .focus-frame-overlay {
   /* OpenLayers задає pointer-events: auto безпосередньо на контейнері. */
   pointer-events: none !important;
@@ -315,6 +391,88 @@ input:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.layer-row {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+
+.layer-row + .layer-row {
+  border-top: 1px solid var(--line-2);
+}
+
+.layer-row input {
+  accent-color: var(--focus);
+}
+
+.help-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.help-sections h3 {
+  margin: 12px 0 4px;
+  font-size: 14px;
+}
+
+.help-legend {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-legend li,
+.help-sample {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.help-sample {
+  min-width: 56px;
+  min-height: 28px;
+  justify-content: center;
+}
+
+.help-badge {
+  padding: 1px 3px;
+  color: white;
+  background: #94590c;
+  font: 600 11px var(--mono);
+}
+
+.help-zone-ring {
+  width: 23px;
+  height: 23px;
+  border: 2px solid #bf3030;
+  border-radius: 50%;
+}
+
+.help-vector {
+  width: 26px;
+  border-top: 1px solid var(--ink);
+  transform: rotate(-24deg);
+}
+
+.help-controls {
+  margin-bottom: 0;
+}
+
+.help-controls dt {
+  font-weight: 600;
+}
+
+.help-controls dd {
+  margin: 0 0 8px;
 }
 
 button:disabled {

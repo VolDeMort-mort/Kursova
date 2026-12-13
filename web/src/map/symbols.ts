@@ -14,6 +14,7 @@ export function sidcFor(aff: Affiliation, dim: Dimension, kind: ObjectKind): str
 
 export interface SymbolImage {
   icon: Icon;
+  dataUrl(): string;
   /** Розмір на екрані в CSS px. */
   width: number;
   height: number;
@@ -41,7 +42,9 @@ export function symbolImage(aff: Affiliation, dim: Dimension, kind: ObjectKind):
   if (!img) {
     const cfg = AFFILIATION_STYLE[aff];
     const r = render(sidcFor(aff, dim, kind), cfg.size, cfg.fill, ratio);
+    let dataUrl: string | undefined;
     img = {
+      dataUrl: () => dataUrl ??= r.canvas.toDataURL(),
       icon: new Icon({
         img: r.canvas,
         anchor: [r.anchor.x * ratio, r.anchor.y * ratio],
