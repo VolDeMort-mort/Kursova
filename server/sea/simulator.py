@@ -1,0 +1,356 @@
+"""Симулятор морської обстановки: крок, аналітика цілей, події, сигнали для спектрограм.
+
+Час даних (`t` у кожному повідомленні) іде від моменту старту: за одну секунду реального часу
+минає `speed` секунд часу даних. Годинник UI має показувати саме `t`.
+"""
+
+from __future__ import annotations
+
+import random
+from datetime import datetime, timedelta, timezone
+from typing import Any, Optional
+
+from . import geo, signals
+from .scenario import KIND_LABEL, Spawner, describe, fmt_km, initial_tracks, round_bearing, targets_word
+from .tracks import Goto, Track
+
+Message = dict[str, Any]
+SUBSTEP_S = 1.0  # найбільший крок інтегрування, с часу даних
+SURVEY_S = 120.0  # скільки свій НПА обстежує міну
+
+
+class SeaSimulator:
+    def __init__(self, seed: int = 7, speed: float = 1.0, start: Optional[datetime] = None):
+        self.seed = seed
+        self.rng = random.Random(seed)
+        self.speed = max(0.1, float(speed))
+        self.start = (start or datetime.now(timezone.utc)).replace(microsecond=0)
+        self.t = 0.0
+        self._ids = {"H": 100, "U": 100, "F": 100, "N": 100}
+        self.tracks: dict[str, Track] = {tr.id: tr for tr in initial_tracks()}
+        self.spawner = Spawner(self.rng, self._next_id)
+        self._ev = 0
+        self._groups_flagged: set[str] = set()
+        self._surveys: dict[str, tuple[float, str]] = {}
+        self._ais_timer = 420.0
+        self.selected: Optional[str] = None
+        self._sig_idx = 0  # стовпчики доплера (0,1 с реального часу)
+        self._lofar_acc = 0.0
+        self._lofar_idx = 0
+        self._btr_idx = 0
+
+    # --- службове -----------------------------------------------------------------------------
+
+    def _next_id(self, prefix: str) -> str:
+        self._ids[prefix] += 1
+        return f"{prefix}-{self._ids[prefix]}"
+
+    def ts(self, t: Optional[float] = None) -> str:
+        dt = self.start + timedelta(seconds=self.t if t is None else t)
+        return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def _event(self, kind: str, tr: Track, text: str) -> Message:
+        self._ev += 1
+        return {"type": "event", "id": f"ev-{self._ev}", "t": self.ts(), "kind": kind, "obj": tr.id, "layer": tr.layer, "text": text}
+
+    # --- аналітика цілі ---------------------------------------------------------------------------
+
+    def _range_bounds(self, tr: Track) -> Optional[tuple[float, float]]:
+        if not tr.span_km:
+            return None
+        r = tr.range_km
+        return max(0.1, r + tr.span_km[0]), r + tr.span_km[1]
+
+    def analysis(self, tr: Track) -> dict[str, Any]:
+        c, tc = geo.cpa(tr.pos, tr.hdg, tr.kn)
+        res: dict[str, Any] = {
+            "cpa_km": round(c, 2),
+            "tcpa_min": round(tc, 1),
+            "in_restricted_zone": geo.in_restricted_zone(tr.pos),
+        }
+        c_min, t_lo, t_hi = c, tc, tc
+        bounds = self._range_bounds(tr)
+        if bounds:
+            pts = [geo.from_polar(tr.bearing, r) for r in bounds]
+            ends = [geo.cpa(p, tr.hdg, tr.kn) for p in pts]
+            res["cpa_span_km"] = [round(min(e[0] for e in ends), 2), round(max(e[0] for e in ends), 2)]
+            res["tcpa_span_min"] = [round(min(e[1] for e in ends), 1), round(max(e[1] for e in ends), 1)]
+            c_min = min(c, *(e[0] for e in ends))
+            t_lo, t_hi = res["tcpa_span_min"]
+        level = "none"
+        if tr.aff in ("hostile", "unknown") and tr.kn > 0 and t_hi > 0:
+            horizon = (15, 30) if tr.layer == "surface" else (60, 120)
+            t_ref = max(0.0, t_lo)
+            if c_min < 1.0 and t_ref <= horizon[0]:
+                level = "danger"
+            elif c_min < 2.0 and t_ref <= horizon[1]:
+                level = "warning"
+        res["threat_level"] = level
+        return res
+
+    def track_json(self, tr: Track) -> Message:
+        lat, lon = geo.to_latlon(tr.x, tr.y)
+        d: Message = {
+            "id": tr.id,
+            "layer": tr.layer,
+            "aff": tr.aff,
+            "kind": tr.kind,
+            "kind_label": KIND_LABEL.get(tr.kind, tr.kind),
+            "lat": round(lat, 6),
+            "lon": round(lon, 6),
+            "hdg_deg": round(tr.hdg, 1),
+            "spd_kn": round(tr.kn, 1),
+            "first_seen": self.ts(tr.first_seen),
+            "sensor": tr.sensor,
+            "bearing_deg": round(tr.bearing, 1),
+            "range_km": round(tr.range_km, 2),
+        }
+        if tr.layer == "surface":
+            d["ais"] = bool(tr.ais)
+        if tr.depth_m:
+            d["depth_m"] = list(tr.depth_m)
+        bounds = self._range_bounds(tr)
+        if bounds:
+            d["range_span_km"] = [round(bounds[0], 2), round(bounds[1], 2)]
+        if tr.group:
+            d["group"] = tr.group
+        d["analysis"] = self.analysis(tr)
+        return d
+
+    # --- повідомлення ---------------------------------------------------------------------------
+
+    def hello(self) -> Message:
+        lat0, lon0 = geo.to_latlon(0, 0)
+        plat, plon = geo.to_latlon(*geo.PORT)
+        return {
+            "type": "hello",
+            "t": self.ts(),
+            "version": 1,
+            "speed": self.speed,
+            "tick_s": 1.0,
+            "site": {
+                "radar": {"lat": round(lat0, 6), "lon": round(lon0, 6)},
+                "sonar": {"lat": round(lat0, 6), "lon": round(lon0, 6)},
+                "port": {"lat": round(plat, 6), "lon": round(plon, 6)},
+                "ranges_km": [5, 10, 15, 20, 25],
+            },
+            "zones": geo.zones_geojson(),
+            "kinds": KIND_LABEL,
+            "btr": {"az0_deg": signals.BTR_AZ0, "step_deg": signals.BTR_STEP, "bins": signals.BTR_BINS, "row_s": signals.BTR_ROW_S},
+            "doppler": {"vmax_ms": signals.DOPPLER_VMAX, "bins": signals.DOPPLER_BINS, "col_s": signals.DOPPLER_COL_S},
+            "lofar": {"fmax_hz": signals.LOFAR_FMAX, "bins": signals.LOFAR_BINS, "row_s": signals.LOFAR_ROW_S},
+        }
+
+    def snapshot(self) -> Message:
+        return {"type": "snapshot", "t": self.ts(), "tracks": [self.track_json(tr) for tr in self.tracks.values()]}
+
+    def status(self, paused: bool) -> Message:
+        return {"type": "status", "t": self.ts(), "paused": paused, "speed": self.speed}
+
+    # --- ГАС: водоспад пеленгів -----------------------------------------------------------------
+
+    def _btr_sources(self, back_s: float = 0.0) -> list[tuple[float, float, bool]]:
+        out = []
+        for tr in self.tracks.values():
+            level = signals.SONAR_LEVEL.get(tr.kind, 0.3)
+            if level <= 0:
+                continue
+            vx, vy = geo.velocity_km_s(tr.hdg, tr.kn)
+            x, y = tr.x - vx * back_s, tr.y - vy * back_s
+            r = max(0.3, (x * x + y * y) ** 0.5)
+            out.append((geo.bearing_deg(x, y), level * max(0.25, 1 - r / 45), tr.kind == "bio"))
+        return out
+
+    def btr_history(self, rows: int = 72) -> Message:
+        """Останні rows рядків (найновіший останній) — щоб водоспад був заповнений одразу."""
+        hist = []
+        for k in range(rows - 1, -1, -1):
+            hist.append(signals.btr_row(self._btr_sources(back_s=k * signals.BTR_ROW_S), self._btr_idx - k))
+        return {"type": "btr", "t": self.ts(), "row_s": signals.BTR_ROW_S, "rows": hist}
+
+    # --- сигнал вибраної цілі ---------------------------------------------------------------------
+
+    def select(self, track_id: Optional[str]) -> list[Message]:
+        """Вибрати ціль для спектрограми. Повертає одразу історію за вікно."""
+        self.selected = track_id if track_id in self.tracks else None
+        if not self.selected:
+            return []
+        tr = self.tracks[self.selected]
+        if tr.layer == "surface":
+            cols = [signals.doppler_column(tr.kind, i, tr.seed) for i in range(self._sig_idx - 100, self._sig_idx)]
+            return [{"type": "doppler", "t": self.ts(), "id": tr.id, "history": True, "cols": cols}]
+        rows = [signals.lofar_row(tr.kind, i, tr.seed) for i in range(self._lofar_idx - 40, self._lofar_idx)]
+        return [{"type": "lofar", "t": self.ts(), "id": tr.id, "history": True, "rows": rows}]
+
+    def _signals(self, real_dt: float) -> list[Message]:
+        n = max(1, round(real_dt / signals.DOPPLER_COL_S))
+        start = self._sig_idx
+        self._sig_idx += n
+        self._lofar_acc += real_dt
+        new_rows = int(self._lofar_acc // signals.LOFAR_ROW_S)
+        self._lofar_acc -= new_rows * signals.LOFAR_ROW_S
+        row0 = self._lofar_idx
+        self._lofar_idx += new_rows
+        tr = self.tracks.get(self.selected or "")
+        if not tr:
+            return []
+        if tr.layer == "surface":
+            cols = [signals.doppler_column(tr.kind, i, tr.seed) for i in range(start, self._sig_idx)]
+            return [{"type": "doppler", "t": self.ts(), "id": tr.id, "cols": cols}]
+        if new_rows:
+            rows = [signals.lofar_row(tr.kind, i, tr.seed) for i in range(row0, self._lofar_idx)]
+            return [{"type": "lofar", "t": self.ts(), "id": tr.id, "rows": rows}]
+        return []
+
+    # --- події ----------------------------------------------------------------------------------
+
+    def _on_new(self, tr: Track) -> list[Message]:
+        b, r = round_bearing(tr.bearing), fmt_km(tr.range_km)
+        if tr.group:
+            if tr.group in self._groups_flagged or f"new:{tr.group}" in self._groups_flagged:
+                return []
+            self._groups_flagged.add(f"new:{tr.group}")
+            members = [m for m in self.tracks.values() if m.group == tr.group]
+            return [self._event("new", tr, f"Новий рій БЕК: {targets_word(len(members))}, азимут {b}°, {r} км")]
+        if tr.layer == "subsurface":
+            what = "дальність невідома" if tr.sensor == "sonar_passive" else f"{r} км"
+            return [self._event("new", tr, f"Новий підводний контакт {tr.id}: пеленг {b}°, {what}")]
+        if tr.aff in ("hostile", "unknown"):
+            return [self._event("new", tr, f"Нова ціль {describe(tr)}: азимут {b}°, {r} км")]
+        return [self._event("info", tr, f"{tr.id} ({KIND_LABEL[tr.kind]}) зʼявилося в районі, AIS {'є' if tr.ais else 'немає'}")]
+
+    def _on_removed(self, tr: Track) -> list[Message]:
+        reason = tr.remove_reason
+        label = KIND_LABEL.get(tr.kind, tr.kind)
+        if reason == "arrived":
+            if tr.group:
+                key = f"arrived:{tr.group}"
+                if key in self._groups_flagged:
+                    return []
+                self._groups_flagged.add(key)
+                return [self._event("threat", tr, f"Рій БЕК ({tr.group}) досяг району порту")]
+            if tr.aff in ("hostile", "unknown"):
+                return [self._event("threat", tr, f"{describe(tr)} досяг району порту")]
+            return [self._event("info", tr, f"{tr.id} ({label}) прибуло до порту")]
+        if reason == "faded":
+            return [self._event("info", tr, f"Відмітка {tr.id} зникла: ймовірно, хибна ціль від хвиль")]
+        if reason == "cleared":
+            return [self._event("info", tr, f"{tr.id} ({label}) знешкоджено")]
+        return [self._event("info", tr, f"{tr.id} ({label}) вийшов з району спостереження")]
+
+    def _detect(self, tr: Track) -> list[Message]:
+        out: list[Message] = []
+        if tr.aff not in ("hostile", "unknown"):
+            return out
+        inz = geo.in_restricted_zone(tr.pos)
+        if inz and "zone" not in tr.flags:
+            tr.flags.add("zone")
+            key = f"zone:{tr.group}"
+            if not tr.group:
+                out.append(self._event("threat", tr, f"{describe(tr)} у зоні обмеження судноплавства"))
+            elif key not in self._groups_flagged:  # для рою — одна подія на весь рій
+                self._groups_flagged.add(key)
+                out.append(self._event("threat", tr, f"Рій БЕК ({tr.group}) увійшов у зону обмеження судноплавства"))
+        elif not inz and "zone" in tr.flags:
+            tr.flags.discard("zone")
+            if not tr.group:
+                out.append(self._event("info", tr, f"{tr.id} вийшов із зони обмеження"))
+        a = self.analysis(tr)
+        if a["threat_level"] == "danger" and "danger" not in tr.flags:
+            tr.flags.add("danger")
+            if tr.group:
+                if tr.group not in self._groups_flagged:
+                    self._groups_flagged.add(tr.group)
+                    ids = sorted(m.id for m in self.tracks.values() if m.group == tr.group)
+                    out.append(self._event("threat", tr, f"Рій БЕК {ids[0]}…{ids[-1]} ({len(ids)} од.) іде на порт: "
+                                                         f"зближення {fmt_km(a['cpa_km'])} км через {max(0, round(a['tcpa_min']))} хв"))
+            elif "cpa_span_km" in a:
+                lo, hi = a["tcpa_span_min"]
+                out.append(self._event("threat", tr, f"{describe(tr)} на пеленгу {round_bearing(tr.bearing)}°: зближення з портом "
+                                                     f"до {fmt_km(a['cpa_span_km'][1])} км через {max(0, round(lo))}–{max(0, round(hi))} хв"))
+            else:
+                out.append(self._event("threat", tr, f"{describe(tr)} іде на порт: зближення {fmt_km(a['cpa_km'])} км "
+                                                     f"через {max(0, round(a['tcpa_min']))} хв"))
+        return out
+
+    def _surveys_step(self) -> list[Message]:
+        """Свій НПА біля міни обстежує її SURVEY_S секунд, потім міну знешкоджено, НПА повертається."""
+        out: list[Message] = []
+        for tr in list(self.tracks.values()):
+            if tr.aff == "friend" and tr.kind == "uuv" and tr.arrived and "survey" not in tr.flags:
+                mines = [m for m in self.tracks.values() if m.kind == "mine"]
+                if mines:
+                    mine = min(mines, key=lambda m: geo.dist(m.pos, tr.pos))
+                    tr.flags.add("survey")
+                    self._surveys[tr.id] = (self.t, mine.id)
+                    out.append(self._event("info", tr, f"{tr.id} почав обстеження {mine.id}"))
+        for uid, (t0, mid) in list(self._surveys.items()):
+            if self.t - t0 >= SURVEY_S:
+                del self._surveys[uid]
+                if mid in self.tracks:
+                    self.tracks[mid].remove_reason = "cleared"
+                if uid in self.tracks:
+                    u = self.tracks[uid]
+                    u.behavior = Goto(geo.PORT_GATE, arrive_km=0.5)
+                    u.kn = 3.0
+                    u.arrived = False
+        return out
+
+    def _ais_step(self, dt: float) -> list[Message]:
+        self._ais_timer -= dt
+        if self._ais_timer > 0:
+            return []
+        self._ais_timer = self.rng.uniform(420, 720)
+        cand = [tr for tr in self.tracks.values() if tr.layer == "surface" and tr.aff == "neutral" and tr.ais]
+        if not cand:
+            return []
+        tr = self.rng.choice(cand)
+        tr.ais = False
+        return [self._event("info", tr, f"{tr.id} ({KIND_LABEL[tr.kind]}) вимкнуло AIS")]
+
+    # --- крок ------------------------------------------------------------------------------------
+
+    def step(self, real_dt: float = 1.0) -> list[Message]:
+        """Просунути симуляцію на real_dt секунд реального часу (speed × real_dt часу даних)."""
+        events: list[Message] = []
+        removed: list[str] = []
+        btr_rows: list[list[float]] = []
+        remaining = real_dt * self.speed
+        while remaining > 1e-9:
+            dt = min(SUBSTEP_S, remaining)
+            remaining -= dt
+            self.t += dt
+            for tr in self.spawner.step(dt, self.t, self.tracks):
+                self.tracks[tr.id] = tr
+            for tr in self.spawner_new_since(dt):
+                events.extend(self._on_new(tr))
+            for tr in list(self.tracks.values()):
+                tr.behavior.step(tr, dt, self.rng)
+                if not tr.remove_reason:
+                    tr.move(dt)
+                    if tr.range_km > geo.AREA_RADIUS_KM:
+                        tr.remove_reason = "left"
+            events.extend(self._surveys_step())
+            events.extend(self._ais_step(dt))
+            for tr in list(self.tracks.values()):
+                if tr.remove_reason:
+                    del self.tracks[tr.id]
+                    removed.append(tr.id)
+                    events.extend(self._on_removed(tr))
+                    if self.selected == tr.id:
+                        self.selected = None
+                else:
+                    events.extend(self._detect(tr))
+            while (self._btr_idx + 1) * signals.BTR_ROW_S <= self.t:
+                self._btr_idx += 1
+                btr_rows.append(signals.btr_row(self._btr_sources(), self._btr_idx))
+        msgs: list[Message] = [{"type": "delta", "t": self.ts(), "upsert": [self.track_json(tr) for tr in self.tracks.values()], "remove": removed}]
+        msgs.extend(events)
+        if btr_rows:
+            msgs.append({"type": "btr", "t": self.ts(), "row_s": signals.BTR_ROW_S, "rows": btr_rows})
+        msgs.extend(self._signals(real_dt))
+        return msgs
+
+    def spawner_new_since(self, dt: float) -> list[Track]:
+        """Цілі, що зʼявилися на цьому підкроці (first_seen == поточний час)."""
+        return [tr for tr in self.tracks.values() if abs(tr.first_seen - self.t) < 1e-9]

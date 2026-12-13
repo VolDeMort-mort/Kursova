@@ -1,0 +1,92 @@
+"""Перевірки генератора морської обстановки.
+
+Запуск з кореня репозиторію:  python -m unittest server.sea.test_sea -v
+"""
+
+from __future__ import annotations
+
+import json
+import unittest
+from datetime import datetime, timezone
+
+from . import geo, signals
+from .simulator import SeaSimulator
+
+START = datetime(2026, 12, 13, 14, 30, 0, tzinfo=timezone.utc)
+
+
+class SeaGeneratorTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.sim = SeaSimulator(seed=7, speed=10, start=START)
+
+    def run_for(self, seconds: int) -> list[dict]:
+        out: list[dict] = []
+        for _ in range(seconds):
+            out.extend(self.sim.step(1.0))
+        return out
+
+    def test_start_matches_mockup(self) -> None:
+        ids = {t["id"] for t in self.sim.snapshot()["tracks"]}
+        self.assertEqual(len(ids), 21)
+        self.assertTrue({"H-21", "H-22", "U-40", "U-44", "U-45", "U-46", "N-21", "H-41", "U-50", "U-61", "F-70", "N-80"} <= ids)
+
+    def test_clock_runs_with_speed(self) -> None:
+        self.assertEqual(self.sim.ts(), "2026-12-13T14:30:00Z")
+        msgs = self.run_for(3)
+        self.assertEqual(msgs[0]["type"], "delta")
+        self.assertEqual(self.sim.ts(), "2026-12-13T14:30:30Z")  # 3 с реального часу × 10
+
+    def test_tracks_stay_at_sea_for_an_hour(self) -> None:
+        for _ in range(360):  # 360 с × 10 = 1 година даних
+            delta = self.sim.step(1.0)[0]
+            for tr in delta["upsert"]:
+                self.assertFalse(geo.on_land(geo.to_xy(tr["lat"], tr["lon"])), tr["id"])
+
+    def test_new_targets_keep_coming(self) -> None:
+        self.run_for(360)
+        self.assertGreater(len(self.sim.tracks), 8)
+        self.assertTrue(any(tid.endswith(("101", "102", "103")) for tid in self.sim.tracks) or self.sim._ids["N"] > 105)
+
+    def test_events_cover_threats_and_zone(self) -> None:
+        texts = [m["text"] for m in self.run_for(120) if m["type"] == "event"]
+        self.assertTrue(any("Рій БЕК U-40…U-44" in t for t in texts))
+        self.assertTrue(any("U-45" in t and "зоні обмеження" in t for t in texts))
+        self.assertTrue(any("U-50" in t and "пеленгу" in t for t in texts))
+
+    def test_analysis_fields(self) -> None:
+        u40 = next(t for t in self.sim.snapshot()["tracks"] if t["id"] == "U-40")
+        self.assertEqual(u40["analysis"]["threat_level"], "danger")
+        self.assertLess(u40["analysis"]["cpa_km"], 1.0)
+        h41 = next(t for t in self.sim.snapshot()["tracks"] if t["id"] == "H-41")
+        self.assertIn("range_span_km", h41)
+        self.assertIn("cpa_span_km", h41["analysis"])
+        self.assertEqual(h41["depth_m"], [15, 25])
+
+    def test_btr_rows_flow(self) -> None:
+        hist = self.sim.btr_history()
+        self.assertEqual(len(hist["rows"]), 72)
+        self.assertEqual(len(hist["rows"][0]), signals.BTR_BINS)
+        rows = [r for m in self.run_for(5) if m["type"] == "btr" for r in m["rows"]]
+        self.assertEqual(len(rows), 10)  # 50 с даних / 5 с на рядок
+
+    def test_selected_signal_streams(self) -> None:
+        hist = self.sim.select("U-40")[0]
+        self.assertEqual((hist["type"], len(hist["cols"]), len(hist["cols"][0])), ("doppler", 100, signals.DOPPLER_BINS))
+        live = [m for m in self.run_for(2) if m["type"] == "doppler"]
+        self.assertEqual(sum(len(m["cols"]) for m in live), 20)
+        lofar = self.sim.select("H-41")[0]
+        self.assertEqual((lofar["type"], len(lofar["rows"][0])), ("lofar", signals.LOFAR_BINS))
+
+    def test_signal_is_seamless(self) -> None:
+        # Той самий відлік дає той самий стовпчик: спектрограма прокручується, а не перемальовується.
+        self.assertEqual(signals.doppler_column("usv", 123, 5), signals.doppler_column("usv", 123, 5))
+
+    def test_messages_are_json(self) -> None:
+        msgs = [self.sim.hello(), self.sim.snapshot(), self.sim.btr_history(), *self.run_for(10)]
+        for m in msgs:
+            self.assertIn("t", m)
+            json.dumps(m)
+
+
+if __name__ == "__main__":
+    unittest.main()
