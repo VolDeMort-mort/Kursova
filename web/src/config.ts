@@ -101,10 +101,13 @@ export const FONTS = {
 };
 
 export const TIMING = {
+  trackMoveMs: 900,
   /** Скільки секунд обʼєкт вважається «новим». */
   newKeepSec: 60,
+  newRingSec: 3,
   focusMs: 5000,
   focusAnimationMs: 600,
+  threatToastMs: 8000,
 };
 
 /** Скільки попередніх позицій зберігати для кожного обʼєкта. */
