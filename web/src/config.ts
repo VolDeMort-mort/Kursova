@@ -2,7 +2,7 @@
  * Єдине місце для кольорів знаків, розмірів і таймінгів.
  * Кольори інтерфейсу (панель інструментів, панелі) — CSS-змінні в styles.css.
  */
-import type { Affiliation, Dimension, ObjectKind } from './types';
+import type { Affiliation, Dimension, EventKind, ObjectKind } from './types';
 
 export interface AffiliationStyle {
   /** Заливка рамки знака (стандартна палітра APP-6). */
@@ -134,6 +134,42 @@ export const TIMING = {
   newRingSec: 3,
   focusMs: 5000,
   focusAnimationMs: 600,
+  /** Скільки мілісекунд (реального часу) подія вважається свіжою. */
+  eventFreshMs: 60_000,
+  /** Як часто перераховувати свіжість подій (лічильник має гаснути навіть на паузі). */
+  eventsTickMs: 1000,
+  /** Скільки висить повідомлення «обʼєкта вже немає» в панелі подій. */
+  eventsStatusMs: 2000,
+};
+
+export interface EventKindStyle {
+  /** Мітка виду в списку подій. */
+  label: string;
+  /** Колір тексту мітки. */
+  color: string;
+  /** Фон мітки. */
+  bg: string;
+}
+
+/** Вигляд міток видів подій. */
+export const EVENT_KIND: Record<EventKind, EventKindStyle> = {
+  threat: { label: 'ЗАГРОЗА', color: '#A12C2C', bg: '#FDE2E0' },
+  new: { label: 'НОВИЙ', color: '#7A4F00', bg: '#FFE3A8' },
+  info: { label: 'ІНФО', color: '#3D464D', bg: '#E6E9E3' },
+};
+
+/** Панель «Події» і лічильник на кнопці. */
+export const EVENTS_UI = {
+  /** Скільки останніх подій показувати до відкриття журналу. */
+  recentCount: 5,
+  /** Фон свіжої події в списку. */
+  freshBg: '#FFF6DF',
+  /** Лічильник на кнопці: є свіжа загроза. */
+  badgeThreatBg: '#C62828',
+  badgeThreatInk: '#FFFFFF',
+  /** Лічильник на кнопці: свіжі події без загроз. */
+  badgeBg: '#F2B33D',
+  badgeInk: '#1C2328',
 };
 
 /** Скільки попередніх позицій зберігати для кожного обʼєкта. */

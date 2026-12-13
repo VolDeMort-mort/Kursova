@@ -5,7 +5,9 @@ import View from 'ol/View';
 import Control from 'ol/control/Control';
 import ScaleLine from 'ol/control/ScaleLine';
 import { defaults as defaultControls } from 'ol/control/defaults';
+import { containsCoordinate } from 'ol/extent';
 import GeoJSON from 'ol/format/GeoJSON';
+import { unByKey } from 'ol/Observable';
 import Point from 'ol/geom/Point';
 import { circular } from 'ol/geom/Polygon';
 import TileLayer from 'ol/layer/Tile';
@@ -23,6 +25,10 @@ export interface RadarMap {
   zoomBy(delta: number): void;
   home(): void;
   focusOn(id: string): boolean;
+  /** Скільки обʼєктів противника й невідомих зараз у видимій частині карти. */
+  visibleCounts(): { hostile: number; unknown: number };
+  /** Викликає `cb` після кожного зсуву чи зуму. Повертає функцію відписки. */
+  onViewChange(cb: () => void): () => void;
 }
 
 const NORTH_ARROW_SVG =
@@ -238,6 +244,20 @@ export function createRadarMap(target: HTMLElement, store: Store, zonesGeoJson: 
       placeFocusFrame(object);
       focusTimer = window.setTimeout(clearFocus, TIMING.focusMs);
       return true;
+    },
+    visibleCounts() {
+      const size = map.getSize() ?? [target.clientWidth, target.clientHeight];
+      const extent = view.calculateExtent(size);
+      const counts = { hostile: 0, unknown: 0 };
+      for (const o of store.objects()) {
+        if (o.aff !== 'hostile' && o.aff !== 'unknown') continue;
+        if (containsCoordinate(extent, fromLonLat([o.lon, o.lat]))) counts[o.aff]++;
+      }
+      return counts;
+    },
+    onViewChange(cb) {
+      const key = map.on('moveend', () => cb());
+      return () => unByKey(key);
     },
     zoomBy(delta) {
       const z = (view.getZoom() ?? 0) + delta;

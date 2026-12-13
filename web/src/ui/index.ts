@@ -1,8 +1,9 @@
-import { KIND_LABEL } from '../config';
+import { KIND_LABEL, TIMING } from '../config';
 import type { Feed } from '../feed';
 import type { RadarMap } from '../map/radarMap';
 import type { Store } from '../store/store';
 import { hhmmss } from './dom';
+import { isFresh } from './eventsPanel';
 import { PanelHost } from './panelHost';
 import { eventsPanel, helpPanel, layersPanel } from './panels';
 import { createToolbar } from './toolbar';
@@ -56,12 +57,30 @@ export function createUi({ toolbarHost, overlayHost, map, store, feed }: UiDeps)
 
   const panels = new PanelHost(
     overlayHost,
-    { layers: layersPanel(), events: eventsPanel(), help: helpPanel() },
+    { layers: layersPanel(), events: eventsPanel(store, map), help: helpPanel() },
     (name) => toolbar.setActivePanel(name),
   );
 
   const refresh = () => toolbar.setLive(store.isPaused(), hhmmss(store.lastMessageTime()));
   store.subscribe(refresh);
+
+  // Лічильник свіжих подій на кнопці «Події». Свіжість рахується в реальному часі, тому
+  // перераховується щосекунди: лічильник гасне навіть на паузі, коли нових подій немає.
+  const refreshEvents = () => {
+    const now = Date.now();
+    let count = 0;
+    let hasThreat = false;
+    for (const e of store.events()) {
+      if (!isFresh(e, now)) break; // події йдуть від найновішої
+      count++;
+      if (e.kind === 'threat') hasThreat = true;
+    }
+    toolbar.setEventsBadge(count, hasThreat);
+    panels.update();
+  };
+  store.subscribe(refreshEvents);
+  map.onViewChange(() => panels.update());
+  window.setInterval(refreshEvents, TIMING.eventsTickMs);
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && panels.current()) {
