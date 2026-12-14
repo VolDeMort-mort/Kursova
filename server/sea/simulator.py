@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from .environment import demo_environment
+
 import random
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
@@ -135,6 +137,7 @@ class SeaSimulator:
                 "ranges_km": [5, 10, 15, 20, 25],
             },
             "zones": geo.zones_geojson(),
+            "environment": demo_environment(),
             "kinds": KIND_LABEL,
             "btr": {"az0_deg": signals.BTR_AZ0, "step_deg": signals.BTR_STEP, "bins": signals.BTR_BINS, "row_s": signals.BTR_ROW_S},
             "doppler": {"vmax_ms": signals.DOPPLER_VMAX, "bins": signals.DOPPLER_BINS, "col_s": signals.DOPPLER_COL_S},

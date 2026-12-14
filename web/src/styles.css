@@ -84,6 +84,80 @@ input:focus-visible {
   background: var(--map-bg);
 }
 
+.workspace {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 10px;
+}
+
+.workspace .map-wrap {
+  min-width: 0;
+}
+
+#toolbar {
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+}
+
+#analytics {
+  flex: 0 0 clamp(280px, 31vw, 380px);
+  min-width: 0;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+}
+
+.analytics-head,
+.analytics-content {
+  padding: 10px 12px;
+}
+
+.analytics-head {
+  border-bottom: 1px solid var(--line-2);
+}
+
+.analytics-head h2,
+.analytics-card h3,
+.analytics-note {
+  margin: 0 0 8px;
+}
+
+.analytics-head h2 {
+  font-size: 16px;
+}
+
+.analytics-card {
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+}
+
+.analytics-card h3 {
+  font-size: 14px;
+}
+
+.analytics-card canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (max-width: 720px) {
+  .workspace {
+    flex-direction: column;
+    overflow: auto;
+  }
+
+  #analytics {
+    flex: 0 0 auto;
+  }
+}
+
 #map {
   position: absolute;
   inset: 0;

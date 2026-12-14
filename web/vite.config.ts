@@ -8,6 +8,7 @@ export default defineConfig({
   server: {
     port: 5173,
     fs: { allow: [repoRoot] },
+    proxy: { '/ws/sea': { target: 'ws://127.0.0.1:8000', ws: true } },
   },
   build: {
     chunkSizeWarningLimit: 1200,

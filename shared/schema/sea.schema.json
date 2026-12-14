@@ -74,6 +74,19 @@
           }
         },
         "zones": { "type": "object", "required": ["type", "features"] },
+        "environment": {
+          "type": "object",
+          "required": ["synthetic", "coastal_profile", "channel_section", "conditions"],
+          "properties": {
+            "synthetic": { "const": true },
+            "coastal_profile": { "type": "array", "items": { "$ref": "#/$defs/Range" } },
+            "channel_section": { "type": "array", "items": { "$ref": "#/$defs/Range" } },
+            "conditions": {
+              "type": "array",
+              "items": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number" } }
+            }
+          }
+        },
         "kinds": { "type": "object", "additionalProperties": { "type": "string" } },
         "btr": { "type": "object", "required": ["az0_deg", "step_deg", "bins", "row_s"] },
         "doppler": { "type": "object", "required": ["vmax_ms", "bins", "col_s"] },

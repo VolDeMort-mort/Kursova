@@ -4,6 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Адаптивна карта обʼєктів з радара</title>
+    <script>
+      window.location.replace(new URL('./mockup/Main.dc.html', window.location.href));
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -15,6 +18,7 @@
     <h1 class="visually-hidden">Карта обстановки</h1>
     <div class="app">
       <div id="toolbar"></div>
+      <div class="workspace">
       <div class="map-wrap">
         <div
           id="map"
@@ -23,7 +27,9 @@
         ></div>
         <div id="map-overlay"></div>
       </div>
+      <aside id="analytics" aria-label="Аналітика" hidden></aside>
+      </div>
     </div>
-    <script type="module" src="/src/main.ts"></script>
+    <noscript>Для роботи карти увімкніть JavaScript.</noscript>
   </body>
 </html>

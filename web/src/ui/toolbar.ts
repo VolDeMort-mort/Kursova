@@ -8,6 +8,7 @@ export interface ToolbarHandlers {
   zoomIn(): void;
   zoomOut(): void;
   home(): void;
+  toggleAnalytics(): boolean;
   suggest(query: string): { id: string; label: string }[];
   search(query: string): boolean;
 }
@@ -43,6 +44,18 @@ export function createToolbar(h: ToolbarHandlers): Toolbar {
     panelButtons.set(name, btn);
     panelGroup.append(btn);
   }
+  const analyticsButton = el('button', {
+    type: 'button',
+    class: 'tool-btn',
+    'aria-expanded': 'false',
+    'aria-controls': 'analytics',
+    onclick: () => {
+      const open = h.toggleAnalytics();
+      analyticsButton.setAttribute('aria-expanded', String(open));
+      analyticsButton.classList.toggle('active', open);
+    },
+  }, 'Аналітика');
+  panelGroup.append(analyticsButton);
 
   const searchInput = el('input', {
     type: 'search',

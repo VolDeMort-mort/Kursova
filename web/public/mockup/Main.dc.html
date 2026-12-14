@@ -1,0 +1,1100 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Морська обстановка з підводним простором</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./sea-feed.js"></script>
+<script src="./sea-charts.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+.server-chart { display:block; width:100%; height:auto; }
+.server-chart-card {
+  margin: 0;
+  padding: 9px;
+  border: 1px solid #d6e2e9;
+  border-radius: 10px;
+  background: white;
+}
+.server-chart-card figcaption {
+  padding: 4px 5px 8px;
+  color: #203c50;
+  font-size: 14px;
+  font-weight: 600;
+  border-bottom: 1px solid #e8eff3;
+}
+.analytics-counts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.analytics-count {
+  min-width:0; padding:6px 7px; border:1px solid #dce5e0; border-radius:6px;
+  background:#fafbf8; font-size:11px; overflow-wrap:anywhere;
+}
+.analytics-count strong { display:block; font:600 15px 'IBM Plex Mono',monospace; }
+.analytics-count:nth-child(1) strong { color:#a63337; }
+.analytics-count:nth-child(2) strong { color:#806600; }
+.analytics-count:nth-child(3) strong { color:#24617e; }
+.analytics-modes { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+.analytics-modes button { min-width:0; white-space:normal; }
+.analytics-source {
+  margin:0; padding:7px 8px; border-radius:6px; background:#f4f7f1;
+  color:#4b5d52; font-size:12px; line-height:1.4;
+}
+a{color:#1F6FB0}a:hover{color:#0E3A63}
+.demo-app {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: #f3f4ef;
+  color: #1c2328;
+  font: 14px 'IBM Plex Sans', system-ui, sans-serif;
+}
+.demo-workspace { flex: 1 1 auto; display: flex; min-width: 0; }
+.demo-map { min-height: max(360px, calc(100dvh - 60px)); }
+.demo-analytics {
+  flex: 0 0 clamp(320px, 28vw, 384px);
+  min-width: 0;
+  max-height: max(360px, calc(100dvh - 60px));
+  overflow: auto;
+}
+.demo-analytics svg,
+.demo-object-card svg { max-width: 100%; }
+.demo-object-card { max-width: calc(100% - 24px); max-height: 62%; overflow: auto !important; }
+.demo-alert { flex-wrap: wrap; }
+
+@media (max-width: 760px) {
+  .demo-workspace { flex-direction: column; }
+  .demo-map { flex: 0 0 auto !important; min-height: clamp(320px, 57dvh, 640px); }
+  .demo-analytics { flex: 0 0 auto; width: auto; max-height: none; }
+  .demo-toolbar input[type="search"] { width: min(240px, 65vw) !important; }
+  .demo-toolbar ul { left: 0 !important; width: min(300px, 84vw) !important; }
+  .demo-map section { max-height: calc(100% - 24px) !important; }
+  .demo-alert { top: 46px !important; }
+}
+.demo-cluster {
+  z-index: 2;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 5px;
+  transform: translate(-50%, -50%);
+  color: #fff;
+  background: #1c2328;
+  border: 2px solid #fff;
+  border-radius: 18px;
+  font: 600 13px 'IBM Plex Mono', monospace;
+  cursor: pointer;
+}
+.demo-cluster-list {
+  z-index: 3;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: 230px;
+  max-height: 180px;
+  overflow: auto;
+  padding: 5px;
+  color: #1c2328;
+  background: #fff;
+  border: 1px solid #c9cec6;
+  border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(28,35,40,.16);
+}
+.demo-cluster-list button {
+  padding: 4px 6px;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.demo-cluster-list button:hover,
+.demo-cluster-list button:focus-visible { background: #dce8f4 }
+</style>
+</helmet>
+<div class="demo-app">
+
+  <header class="demo-toolbar" style="position: relative; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: #FFFFFF; border-bottom: 1px solid #D6DAD2">
+    <div style="display: flex; flex-wrap: wrap; gap: 6px">
+      <sc-for list="{{panelButtons}}" as="b" hint-placeholder-count="3">
+        <button type="button" aria-expanded="{{b.expanded}}" onClick="{{b.toggle}}" style="{{b.style}}">{{b.label}}<sc-if value="{{b.hasBadge}}" hint-placeholder-val="{{ false }}"><span style="{{b.badgeStyle}}">{{b.badge}}</span></sc-if></button>
+      </sc-for>
+      <button type="button" aria-expanded="{{analyticsExpanded}}" onClick="{{toggleAnalytics}}" style="{{analyticsBtnStyle}}">Аналітика</button>
+    </div>
+
+    <div style="position: relative; display: flex; align-items: center; gap: 6px">
+      <button type="button" aria-label="Пошук цілей" aria-expanded="{{searchExpanded}}" onClick="{{toggleSearch}}" style="{{searchBtnStyle}}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+      </button>
+      <sc-if value="{{searchOpen}}" hint-placeholder-val="{{ false }}">
+        <input type="search" aria-label="Номер треку або тип цілі" placeholder="Номер або тип: U-40, БЕК, катер" value="{{query}}" onInput="{{onQuery}}" onKeyDown="{{onSearchKey}}" style="width: 240px; min-height: 40px; box-sizing: border-box; padding: 0 10px; font: 15px 'IBM Plex Sans', sans-serif; color: #1C2328; background: #FFFFFF; border: 1px solid #9DBFE0; border-radius: 6px">
+        <sc-if value="{{hasSuggestions}}" hint-placeholder-val="{{ false }}">
+          <ul aria-label="Збіги пошуку" style="position: absolute; top: calc(100% + 4px); left: 46px; width: 300px; margin: 0; padding: 4px; list-style: none; background: #FFFFFF; border: 1px solid #C9CEC6; border-radius: 6px; box-shadow: 0 6px 24px rgba(28,35,40,0.16)">
+            <sc-for list="{{suggestions}}" as="s" hint-placeholder-count="3">
+              <li><button type="button" onClick="{{s.pick}}" style="width: 100%; min-height: 36px; padding: 0 8px; text-align: left; font: 13px 'IBM Plex Mono', monospace; color: #1C2328; background: transparent; border: 0; border-radius: 4px">{{s.label}}</button></li>
+            </sc-for>
+          </ul>
+        </sc-if>
+        <sc-if value="{{notFound}}" hint-placeholder-val="{{ false }}">
+          <span aria-live="polite" style="position: absolute; top: calc(100% + 4px); left: 46px; padding: 8px 10px; font-size: 13px; color: #A12C2C; background: #FFFFFF; border: 1px solid #E8B4B4; border-radius: 6px; box-shadow: 0 6px 24px rgba(28,35,40,0.16)">Не знайдено</span>
+        </sc-if>
+      </sc-if>
+    </div>
+
+    <button type="button" role="switch" aria-checked="{{subChecked}}" onClick="{{toggleSub}}" style="{{switchStyle}}">
+      <span aria-hidden="true" style="{{trackStyle}}"><span style="{{knobStyle}}"></span></span>
+      <span>Підводний простір</span>
+      <span style="{{subCountStyle}}">{{subThreats}}</span>
+    </button>
+    <div style="flex: 1 1 auto"></div>
+    <button type="button" aria-pressed="{{pausedStr}}" onClick="{{togglePause}}" style="{{liveStyle}}"><span style="{{liveDotStyle}}"></span>{{liveText}}</button>
+    <div style="display: flex; gap: 6px">
+      <button type="button" aria-label="Віддалити" onClick="{{zoomOut}}" style="width: 40px; height: 40px; font: 500 20px 'IBM Plex Sans', sans-serif; color: #1C2328; background: #FFFFFF; border: 1px solid #C9CEC6; border-radius: 6px">−</button>
+      <button type="button" aria-label="Наблизити" onClick="{{zoomIn}}" style="width: 40px; height: 40px; font: 500 20px 'IBM Plex Sans', sans-serif; color: #1C2328; background: #FFFFFF; border: 1px solid #C9CEC6; border-radius: 6px">+</button>
+      <button type="button" aria-label="Повернути початковий вигляд" onClick="{{home}}" style="display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; color: #1C2328; background: #FFFFFF; border: 1px solid #C9CEC6; border-radius: 6px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="demo-workspace">
+
+    <main class="demo-map" aria-label="Карта морської обстановки, Одеса. Перетягуйте мишею, щоб зсунути, колесо — масштаб" onPointerDown="{{onDown}}" onPointerMove="{{onMove}}" onPointerUp="{{onUp}}" onPointerCancel="{{onUp}}" onWheel="{{onWheel}}" style="position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; background: #D9E8F0; cursor: grab; touch-action: none; user-select: none">
+      <div ref="{{setLayer}}" style="position: absolute; inset: 0">
+      <svg aria-hidden="true" width="1" height="1" style="position: absolute; left: 50%; top: 50%; overflow: visible">
+        <path d="{{geo.deep}}" fill="#A9C8DD"></path>
+        <path d="{{geo.d30}}" fill="#B9D3E6"></path>
+        <path d="{{geo.d20}}" fill="#C8DDEC"></path>
+        <path d="{{geo.d10}}" fill="#D6E7F1"></path>
+        <path d="{{geo.d5}}" fill="#E4EFF6"></path>
+        <path d="{{geo.land}}" fill="#EEEADA"></path>
+        <path d="{{geo.upland}}" fill="#E3D8BE"></path>
+        <path d="{{geo.lowland}}" fill="#E4EDD6"></path>
+        <path d="{{geo.urban}}" fill="#E1DFD1"></path>
+        <path d="{{geo.parks}}" fill="#D3DFBD"></path>
+        <path d="{{geo.limans}}" fill="#D6E7F1" stroke="#9AA687" stroke-width="1" stroke-linejoin="round"></path>
+        <path d="{{geo.coast}}" fill="none" stroke="#9AA687" stroke-width="1.5" stroke-linejoin="round"></path>
+        <path d="{{geo.piers}}" fill="none" stroke="#8E9A80" stroke-width="{{geo.pierOuter}}" stroke-linecap="square"></path>
+        <path d="{{geo.piers}}" fill="none" stroke="#DCE0D2" stroke-width="{{geo.pierInner}}" stroke-linecap="square"></path>
+      </svg>
+      <svg aria-hidden="true" width="1" height="1" style="position:absolute;left:50%;top:50%;overflow:visible;pointer-events:none">
+        <sc-for list="{{zonePaths}}" as="zone"><polygon points="{{zone.points}}" fill="{{zone.color}}" fill-opacity="0.08" stroke="{{zone.color}}" stroke-width="1.5" stroke-dasharray="5 4"></polygon></sc-for>
+      </svg>
+      <div aria-hidden="true" style="position: absolute; inset: 0">
+        <sc-for list="{{shapes}}" as="s" hint-placeholder-count="30">
+          <div style="{{s.style}}">{{s.text}}</div>
+        </sc-for>
+      </div>
+
+      <sc-if value="{{stationOn}}">
+      <div aria-hidden="true" style="{{stationStyle}}">
+        <svg width="20" height="18" viewBox="0 0 20 18"><path d="M10 1 L19 17 L1 17 Z" fill="#1C2328" stroke="#FFFFFF" stroke-width="1.5"></path></svg>
+      </div>
+      <span style="{{stationLabelStyle}}">{{stationLabel}}</span>
+      </sc-if>
+
+      <sc-for list="{{objects}}" as="o" hint-placeholder-count="21">
+        <sc-for list="{{o.trail}}" as="dot">
+          <span aria-hidden="true" style="{{dot.style}}"></span>
+        </sc-for>
+        <sc-if value="{{o.passive}}" hint-placeholder-val="{{ false }}">
+          <div aria-hidden="true" style="{{o.bearingStyle}}"></div>
+          <div aria-hidden="true" style="{{o.ellipseStyle}}"></div>
+        </sc-if>
+        <sc-if value="{{o.hasVector}}" hint-placeholder-val="{{ true }}">
+          <div aria-hidden="true" style="{{o.vectorStyle}}"></div>
+        </sc-if>
+        <sc-if value="{{o.ringed}}" hint-placeholder-val="{{ false }}">
+          <div aria-hidden="true" style="{{o.ringStyle}}"></div>
+        </sc-if>
+        <sc-if value="{{o.isNew}}" hint-placeholder-val="{{ false }}">
+          <div aria-hidden="true" style="{{o.newRingStyle}}"></div>
+        </sc-if>
+        <sc-if value="{{o.focused}}" hint-placeholder-val="{{ false }}">
+          <div aria-hidden="true" style="{{o.focusStyle}}"></div>
+        </sc-if>
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" style="{{o.symbolStyle}}"><path d="{{o.fillD}}" fill="{{o.fill}}" opacity="{{o.opacity}}"></path><path d="{{o.strokeD}}" fill="none" stroke="#1C2328" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+        <sc-if value="{{o.isNew}}" hint-placeholder-val="{{ false }}">
+          <span style="{{o.badgeStyle}}">Н</span>
+        </sc-if>
+        <sc-if value="{{o.hasLabel}}" hint-placeholder-val="{{ true }}">
+          <span style="{{o.labelStyle}}">{{o.label}}</span>
+        </sc-if>
+        <button type="button" aria-label="{{o.aria}}" onClick="{{o.pick}}" style="{{o.hitStyle}}"></button>
+      </sc-for>
+
+      <sc-for list="{{clusters}}" as="group">
+        <button type="button" class="demo-cluster" data-nodrag="1" aria-label="{{group.label}}" aria-expanded="{{group.expanded}}" onClick="{{group.toggle}}" style="{{group.position}}">{{group.count}}</button>
+        <sc-if value="{{group.open}}">
+          <div class="demo-cluster-list" data-nodrag="1" role="group" aria-label="Обʼєкти в групі" style="{{group.listPosition}}">
+            <sc-for list="{{group.members}}" as="member">
+              <button type="button" onClick="{{member.pick}}">{{member.name}}</button>
+            </sc-for>
+          </div>
+        </sc-if>
+      </sc-for>
+      </div>
+
+      <sc-if value="{{subOn}}" hint-placeholder-val="{{ false }}">
+        <div style="position: absolute; right: {{rightPx}}px; bottom: 58px; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; font-size: 11px; color: #3D464D; background: rgba(255,255,255,0.9); border-radius: 4px">
+          <span style="font-weight: 600; color: #1C2328">Підводний простір</span>
+          <span style="display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="16" height="12" viewBox="0 0 26 20"><path d="M2 3 L13 18 L24 3" fill="none" stroke="#1C2328" stroke-width="2"></path></svg>знак відкритий згори</span>
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 16px; height: 0; border-top: 1px dashed #A12C2C"></span>пеленг ГАС</span>
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 16px; height: 9px; box-sizing: border-box; border: 1px dashed #A12C2C; border-radius: 50%; background: rgba(214,69,69,0.12)"></span>імовірне положення</span>
+        </div>
+      </sc-if>
+
+      <div aria-hidden="true" style="position: absolute; top: 12px; right: {{rightPx}}px; padding: 4px 6px 2px; background: rgba(255,255,255,0.85); border: 1px solid #D6DAD2; border-radius: 6px">
+        <svg width="22" height="34" viewBox="0 0 22 34"><path d="M11 2 L18 20 L11 15 L4 20 Z" fill="#1C2328"></path><text x="11" y="32" text-anchor="middle" font-size="11" font-weight="600" font-family="IBM Plex Mono, monospace" fill="#1C2328">N</text></svg>
+      </div>
+      <div style="position: absolute; right: {{rightPx}}px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding: 4px 6px; font: 11px 'IBM Plex Mono', monospace; color: #3D464D; background: rgba(255,255,255,0.85); border-radius: 4px">
+        <span>{{scaleText}}</span>
+        <span style="{{scaleBarStyle}}"></span>
+      </div>
+
+      <sc-if value="{{paused}}" hint-placeholder-val="{{ false }}">
+        <div style="position: absolute; top: 12px; right: {{rightPx2}}px; padding: 6px 10px; font: 600 12px 'IBM Plex Mono', monospace; color: #7A4F00; background: #FBF1DC; border: 1px solid #E8C983; border-radius: 6px">ПАУЗА · дані не оновлюються</div>
+      </sc-if>
+
+      <sc-if value="{{toastOn}}" hint-placeholder-val="{{ true }}">
+        <div class="demo-alert" role="alert" style="position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 24px)); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; color: #FFFFFF; background: #B3261E; border-radius: 8px; box-shadow: 0 6px 24px rgba(28,35,40,0.22)">
+          <span style="flex: none; padding: 2px 6px; font: 700 11px 'IBM Plex Mono', monospace; letter-spacing: 0.04em; color: #B3261E; background: #FFFFFF; border-radius: 3px">ЗАГРОЗА</span>
+          <span style="flex: 1 1 auto; font-size: 13px; line-height: 1.35">{{toastText}}</span>
+          <button type="button" onClick="{{toastShow}}" style="flex: none; min-height: 32px; padding: 0 10px; font: 600 13px 'IBM Plex Sans', sans-serif; color: #B3261E; background: #FFFFFF; border: 0; border-radius: 5px">Показати</button>
+          <button type="button" aria-label="Закрити сповіщення" onClick="{{toastClose}}" style="flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; color: #FFFFFF; background: transparent; border: 0; border-radius: 5px">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+          </button>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{panelOpen}}" hint-placeholder-val="{{ false }}">
+        <section aria-label="{{panelTitle}}" style="position: absolute; top: 12px; left: 12px; width: 320px; max-width: calc(100% - 24px); max-height: 400px; overflow: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 12px; background: #FFFFFF; border: 1px solid #D6DAD2; border-radius: 8px; box-shadow: 0 6px 24px rgba(28,35,40,0.16)">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+            <h2 style="margin: 0; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #5B646B">{{panelTitle}}</h2>
+            <button type="button" aria-label="Закрити панель" onClick="{{closePanel}}" style="display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; color: #3D464D; background: transparent; border: 0; border-radius: 6px">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+            </button>
+          </div>
+
+          <sc-if value="{{isLayers}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 2px">
+              <sc-for list="{{layerRows}}" as="l" hint-placeholder-count="8">
+                <label style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; border-radius: 6px; cursor: pointer">
+                  <input type="checkbox" checked="{{l.on}}" onChange="{{l.toggle}}" style="width: 18px; height: 18px; margin: 0; accent-color: #1F6FB0">
+                  <span style="display: flex; flex-direction: column">
+                    <span style="font-size: 14px">{{l.name}}</span>
+                    <span style="font-size: 12px; color: #5B646B">{{l.hint}}</span>
+                  </span>
+                </label>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{isEvents}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; gap: 8px">
+              <div style="flex: 1; display: flex; align-items: baseline; gap: 6px; padding: 6px 8px; border: 1px solid #D6DAD2; border-radius: 6px; font-size: 13px; color: #3D464D"><strong style="font: 600 18px 'IBM Plex Mono', monospace; color: #A12C2C">{{visible.hostile}}</strong>Противник</div>
+              <div style="flex: 1; display: flex; align-items: baseline; gap: 6px; padding: 6px 8px; border: 1px solid #D6DAD2; border-radius: 6px; font-size: 13px; color: #3D464D"><strong style="font: 600 18px 'IBM Plex Mono', monospace; color: #6E6200">{{visible.unknown}}</strong>Невідомі</div>
+            </div>
+            <p style="margin: -6px 0 0; font-size: 12px; color: #5B646B">у видимій частині карти</p>
+            <div role="group" aria-label="Вид подій" style="display: flex; flex-wrap: wrap; gap: 4px">
+              <sc-for list="{{evFilters}}" as="f" hint-placeholder-count="4">
+                <button type="button" aria-pressed="{{f.pressed}}" onClick="{{f.pick}}" style="{{f.style}}">{{f.label}}</button>
+              </sc-for>
+            </div>
+            <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px">
+              <sc-for list="{{eventRows}}" as="e" hint-placeholder-count="6">
+                <li>
+                  <button type="button" title="Показати ціль на карті" onClick="{{e.pick}}" style="display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: baseline; gap: 8px; width: 100%; padding: 6px; text-align: left; color: #1C2328; background: transparent; border: 0; border-radius: 4px">
+                    <span style="font: 12px 'IBM Plex Mono', monospace; color: #5B646B">{{e.t}}</span>
+                    <span style="{{e.tagStyle}}">{{e.tag}}</span>
+                    <span style="font-size: 13px">{{e.text}}</span>
+                  </button>
+                </li>
+              </sc-for>
+            </ul>
+          </sc-if>
+
+          <sc-if value="{{isHelp}}" hint-placeholder-val="{{ false }}">
+            <div role="group" aria-label="Розділ довідки" style="display: flex; gap: 4px">
+              <sc-for list="{{helpTabs}}" as="h" hint-placeholder-count="2">
+                <button type="button" aria-pressed="{{h.pressed}}" onClick="{{h.pick}}" style="{{h.style}}">{{h.label}}</button>
+              </sc-for>
+            </div>
+            <sc-if value="{{helpSigns}}" hint-placeholder-val="{{ true }}">
+              <sc-for list="{{signGroups}}" as="g" hint-placeholder-count="2">
+                <div style="display: flex; flex-direction: column; gap: 4px">
+                  <span style="font-size: 12px; font-weight: 600; color: #3D464D">{{g.title}}</span>
+                  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px">
+                    <sc-for list="{{g.items}}" as="i" hint-placeholder-count="4">
+                      <div style="display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #3D464D; text-align: center">
+                        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="{{i.fillD}}" fill="{{i.fill}}" opacity="{{i.opacity}}"></path><path d="{{i.strokeD}}" fill="none" stroke="#1C2328" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+                        {{i.label}}
+                      </div>
+                    </sc-for>
+                  </div>
+                </div>
+              </sc-for>
+              <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #3D464D">
+                <span style="font-size: 12px; font-weight: 600">Позначки</span>
+                <span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; box-sizing: border-box; border: 2px solid #D64545; border-radius: 50%"></span>у зоні обмеження</span>
+                <span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; box-sizing: border-box; border: 2.5px solid #C27A00; border-radius: 50%"></span><span style="padding: 0 3px; font: 700 10px/14px 'IBM Plex Mono', monospace; color: #FFFFFF; background: #C27A00; border-radius: 2px">Н</span>нова ціль</span>
+                <span style="display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 0; border-top: 1.5px solid #3D464D"></span>вектор руху</span>
+                <span style="display: flex; align-items: center; gap: 8px"><span style="width: 20px; height: 20px; background: linear-gradient(#0E3A63,#0E3A63) top left/7px 2px no-repeat, linear-gradient(#0E3A63,#0E3A63) top left/2px 7px no-repeat, linear-gradient(#0E3A63,#0E3A63) top right/7px 2px no-repeat, linear-gradient(#0E3A63,#0E3A63) top right/2px 7px no-repeat, linear-gradient(#0E3A63,#0E3A63) bottom left/7px 2px no-repeat, linear-gradient(#0E3A63,#0E3A63) bottom left/2px 7px no-repeat, linear-gradient(#0E3A63,#0E3A63) bottom right/7px 2px no-repeat, linear-gradient(#0E3A63,#0E3A63) bottom right/2px 7px no-repeat"></span>вибрана ціль</span>
+                <span style="font-size: 12px; font-weight: 600; margin-top: 4px">Глибини й висоти</span>
+                <span style="display: flex; align-items: center; gap: 6px"><span style="display: flex; height: 12px; border-radius: 2px; overflow: hidden"><span style="width: 18px; background: #E4EFF6"></span><span style="width: 18px; background: #D6E7F1"></span><span style="width: 18px; background: #C8DDEC"></span><span style="width: 18px; background: #B9D3E6"></span><span style="width: 18px; background: #A9C8DD"></span></span>море: 0–5 · 5–10 · 10–20 · 20–30 · понад 30 м</span>
+                <span style="display: flex; align-items: center; gap: 6px"><span style="display: flex; height: 12px; border-radius: 2px; overflow: hidden"><span style="width: 18px; background: #E4EDD6"></span><span style="width: 18px; background: #EEEADA"></span><span style="width: 18px; background: #E3D8BE"></span></span>суша: низовина · плато · понад 50 м</span>
+              </div>
+            </sc-if>
+            <sc-if value="{{helpControls}}" hint-placeholder-val="{{ false }}">
+              <dl style="margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; font-size: 13px">
+                <dt style="font-weight: 600">Клік по знаку</dt><dd style="margin: 0">картка цілі внизу ліворуч</dd>
+                <dt style="font-weight: 600">Підводний простір</dt><dd style="margin: 0">показати контакти ГАС на тій самій карті</dd>
+                <dt style="font-weight: 600">Пошук</dt><dd style="margin: 0">номер або тип, Enter — перейти до цілі</dd>
+                <dt style="font-weight: 600">Подія в списку</dt><dd style="margin: 0">перейти до цілі на карті</dd>
+                <dt style="font-weight: 600">«Показати» в сповіщенні</dt><dd style="margin: 0">перейти до загрози</dd>
+                <dt style="font-weight: 600">Перетягування</dt><dd style="margin: 0">зсув карти мишею чи пальцем</dd>
+                <dt style="font-weight: 600">Колесо миші, + / −</dt><dd style="margin: 0">масштаб</dd>
+                <dt style="font-weight: 600">Будиночок</dt><dd style="margin: 0">початковий вигляд</dd>
+                <dt style="font-weight: 600">РЛС · час</dt><dd style="margin: 0">пауза і продовження</dd>
+                <dt style="font-weight: 600">×</dt><dd style="margin: 0">закрити панель, картку чи сповіщення</dd>
+              </dl>
+            </sc-if>
+          </sc-if>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{cardOn}}" hint-placeholder-val="{{ true }}">
+        <div class="demo-object-card" data-nodrag="1" style="position: absolute; left: 12px; bottom: 12px; border-radius: 8px; box-shadow: 0 6px 24px rgba(28,35,40,0.16); cursor: default">
+
+          <sc-if value="{{isGenCard}}" hint-placeholder-val="{{ false }}">
+            <div style="width: 360px; box-sizing: border-box; display: flex; flex-direction: column; gap: 9px; padding: 12px 16px; background: #FFFFFF">
+              <div style="display: flex; align-items: center; gap: 10px">
+                <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" style="flex: none"><path d="{{gen.fillD}}" fill="{{gen.fill}}" opacity="{{gen.opacity}}"></path><path d="{{gen.strokeD}}" fill="none" stroke="#1C2328" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+                <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column">
+                  <strong style="font: 600 15px 'IBM Plex Mono', monospace">{{gen.title}}</strong>
+                  <span style="font-size: 12px; color: #3D464D">{{gen.sub}}</span>
+                </div>
+                <button type="button" aria-label="Закрити картку" onClick="{{closeCard}}" style="display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; color: #3D464D; background: transparent; border: 0; border-radius: 6px">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+                </button>
+              </div>
+              <dl style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px">
+                <sc-for list="{{gen.facts}}" as="f" hint-placeholder-count="4">
+                  <div style="{{f.boxStyle}}">
+                    <dt style="font-size: 11px; color: #5B646B">{{f.label}}</dt>
+                    <dd style="margin: 0; font: 600 13px 'IBM Plex Mono', monospace">{{f.value}}</dd>
+                  </div>
+                </sc-for>
+              </dl>
+              <figure class="server-chart-card">
+                <figcaption>Спектрограма</figcaption>
+                <img class="server-chart" src="{{signalChart}}" alt="Інтенсивність сигналу вибраного об’єкта">
+              </figure>
+            </div>
+          </sc-if>
+        </div>
+      </sc-if>
+    </main>
+
+    <sc-if value="{{analyticsOpen}}" hint-placeholder-val="{{ true }}">
+      <aside class="demo-analytics" aria-label="Аналітика" style="box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 12px; background: #FFFFFF; border: 1px solid #D6DAD2">
+
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+          <h2 style="margin: 0; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #5B646B">Аналітика</h2>
+          <button type="button" aria-label="Закрити панель аналітики" onClick="{{toggleAnalytics}}" style="display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; color: #3D464D; background: transparent; border: 0; border-radius: 6px">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+          </button>
+        </div>
+
+        <div class="analytics-modes" role="group" aria-label="Режим аналітики">
+          <sc-for list="{{analyticsModes}}" as="mode">
+            <button type="button" aria-pressed="{{mode.pressed}}" onClick="{{mode.pick}}" style="{{mode.style}}">{{mode.label}}</button>
+          </sc-for>
+        </div>
+        <sc-if value="{{showOverviewCounts}}">
+        <div class="analytics-counts" aria-label="Кількість об’єктів">
+          <sc-for list="{{overviewCounts}}" as="entry">
+            <div class="analytics-count"><strong>{{entry.count}}</strong>{{entry.label}}</div>
+          </sc-for>
+        </div>
+        </sc-if>
+        <div role="group" aria-label="Вид діаграми" style="display: flex; flex-wrap: wrap; gap: 4px">
+          <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+            <button type="button" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button>
+          </sc-for>
+        </div>
+
+        <figure class="server-chart-card">
+          <figcaption>{{analyticsTitle}}</figcaption>
+          <img class="server-chart" src="{{analyticsChart}}" alt="{{analyticsTitle}}">
+        </figure>
+        <sc-if value="{{showEnvironmentNote}}">
+          <p class="analytics-source">Синтетичний сценарій. Глибини та погодні ряди наведено для демонстрації діаграм.</p>
+        </sc-if>
+        <sc-if value="{{showDiagnosticsNote}}">
+          <p class="analytics-source">{{diagnosticsNote}}</p>
+        </sc-if>
+      </aside>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"underwater":{"editor":"boolean","default":false},"speed":{"editor":"range","min":1,"max":60,"step":1,"unit":"×","default":10},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    this.seaFeed = new window.SeaDemoFeed(() => this.setState({ receivedAt: performance.now() }));
+    this.clock = setInterval(() => this.setState({ frameAt: performance.now() }), 40);
+  }
+  componentWillUnmount() {
+    clearInterval(this.clock);
+    this.seaFeed?.close();
+  }
+  // Після перетягування новий центр уже намальовано: прибираємо тимчасовий зсув шару.
+  componentDidUpdate() {
+    if (this.dragReset && this.layer) {
+      this.layer.style.transform = '';
+      this.dragReset = false;
+    }
+  }
+  renderVals() {
+    const st = this.state || {};
+    const set = (patch) => this.setState(patch);
+
+    // --- Стан інтерфейсу ------------------------------------------------------------------
+    const subOn = st.subOn ?? (this.props.underwater ?? false);
+    const lay = { basemap: true, zones: true, rings: true, fairway: true, vectors: true, trails: true, labels: true, neutral: true, ...(st.layers || {}) };
+    const panel = st.panel || null;
+    const analyticsOpen = st.analytics ?? true;
+    const feed = this.seaFeed;
+    const paused = feed?.paused ?? false;
+    const ZOOMS = [0.18, 0.28, 0.42, 0.6, 0.8, 1, 1.3, 1.7, 2.2];
+    const homeZoom = ZOOMS.indexOf(1);
+    const zi = st.zoom ?? homeZoom;
+    const K = 22 * ZOOMS[zi]; // px на км
+    const [cx, cy] = st.center || [0, 0];
+
+    const rad = (d) => (d * Math.PI) / 180;
+    const xy = (az, km) => [Math.sin(rad(az)) * km, Math.cos(rad(az)) * km];
+    const scr = (x, y) => [(x - cx) * K, -(y - cy) * K];
+    const at = (x, y) => {
+      const [sx, sy] = scr(x, y);
+      return `position:absolute;left:calc(50% + ${sx.toFixed(1)}px);top:calc(50% + ${sy.toFixed(1)}px);`;
+    };
+    const circle = (x, y, r, extra) =>
+      at(x, y) + `width:${(2 * r * K).toFixed(1)}px;height:${(2 * r * K).toFixed(1)}px;transform:translate(-50%,-50%);box-sizing:border-box;border-radius:50%;` + extra;
+    const blob = (x, y, w, h, radius, extra) =>
+      at(x, y) + `width:${(w * K).toFixed(1)}px;height:${(h * K).toFixed(1)}px;transform:translate(-50%,-50%);border-radius:${radius};` + extra;
+    const mono = "font:600 11px 'IBM Plex Mono',monospace;white-space:nowrap;";
+
+    // --- Підкладка: узбережжя Одеси (стилізоване), глибини, кільця, фарватер, зони -------------
+    // Координати в км від РЛС у порту: x — на схід, y — на північ.
+    const shapes = [];
+    const add = (style, text = '') => shapes.push({ style, text });
+    const [ox, oy] = scr(0, 0);
+    const path = (pts, close = true) =>
+      pts
+        .map(([x, y], i) => {
+          const [sx, sy] = scr(x, y);
+          return `${i ? 'L' : 'M'}${sx.toFixed(1)} ${sy.toFixed(1)}`;
+        })
+        .join(' ') + (close ? ' Z' : '');
+    // Берегова лінія (стилізована за реальними обрисами): від Затоки й Санжійки на південному заході
+    // через Чорноморськ, Великий Фонтан, Аркадію, Ланжерон, порт, Пересип і Лузанівку до Крижанівки,
+    // Григорівки, порту Південний, Тилігульського лиману й Очакова на сході.
+    const COASTLINE = [
+      [-34, -64], [-28, -56], [-24.5, -50.5], [-21.3, -46.0], [-18.5, -42.8], [-15.2, -39.4], [-13.6, -36.0],
+      [-11.3, -31.6], [-9.4, -27.1], [-7.9, -22.7], [-6.7, -20.6], [-6.4, -19.3], [-5.2, -18.4], [-3.7, -17.1],
+      [-2.0, -14.3], [-1.0, -12.6], [-0.2, -11.2], [0.9, -8.8], [1.8, -6.1], [1.8, -3.6], [1.3, -2.4], [0.8, -1.1],
+      [0.3, -0.7], [-0.3, 0.7], [-0.8, 2.3], [-0.5, 4.0], [0.5, 5.7], [1.8, 7.1], [3.2, 8.4], [4.8, 9.0],
+      [8.2, 9.6], [10.2, 11.0], [11.7, 12.6], [13.4, 14.2], [14.7, 15.7], [16.6, 15.4], [18.5, 14.9], [20.1, 14.6],
+      [21.4, 14.7], [24, 15.4], [27, 16.2], [29.4, 16.6], [30.8, 16.7], [34.6, 16.2], [40, 15.6], [46, 15.0],
+      [52, 14.8], [58, 15.0], [61.5, 15.1], [64, 14],
+    ];
+    const LIMANS = [
+      // Куяльницький і Хаджибейський лимани
+      [[-1.1, 5.6], [-0.7, 8], [-1.0, 12], [-1.7, 16], [-2.3, 21], [-3.1, 21], [-2.6, 15.5], [-2.0, 11], [-1.9, 7.6]],
+      [[-4.6, 5.2], [-5.4, 9], [-6.9, 13], [-8.4, 18], [-9.8, 22.5], [-11, 22], [-9.6, 16.5], [-8.1, 11.5], [-6.4, 7.4], [-5.4, 5]],
+      // Сухий лиман (Чорноморськ)
+      [[-6.6, -19.0], [-6.1, -19.6], [-8.4, -17.8], [-10.4, -15.8], [-12.0, -13.9], [-12.6, -14.6], [-10.8, -16.6], [-8.7, -18.6]],
+      // Дністровський лиман (Затока)
+      [[-21.3, -46.0], [-24.5, -50.5], [-29.2, -47.4], [-33.2, -40.2], [-36.2, -33], [-34.2, -28.6], [-31.4, -30.4], [-28.2, -36.4], [-24.4, -42.2]],
+      // Аджалицький лиман (порт Південний) і Тилігульський лиман
+      [[20.1, 14.6], [21.4, 14.7], [21.6, 17], [21.2, 20], [20.9, 23], [20.2, 23], [20.4, 19.5], [20.6, 17]],
+      [[29.4, 16.6], [30.8, 16.7], [31.5, 20], [31.0, 25], [32.5, 30], [33.0, 36], [32.0, 42], [31.0, 42], [30.8, 36], [29.6, 30], [29.9, 25], [29.6, 20]],
+    ];
+    // Згладжений берег для ізобат: від нього відкладаємо глибини в бік моря.
+    const SHORE = [[-34, -64], [-21, -46], [-11, -31], [-6, -20], [-2, -14], [1.2, -7], [1.6, -2.5], [0.8, 0], [0.5, 4.5], [3.5, 8.8], [9, 10.5], [15, 15], [25, 15.8], [40, 15.6], [64, 14]];
+    const offsetLine = (pts, d) =>
+      pts.map((p, i) => {
+        const a = pts[Math.max(0, i - 1)];
+        const b = pts[Math.min(pts.length - 1, i + 1)];
+        const n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        return [p[0] + ((b[1] - a[1]) / n) * d, p[1] - ((b[0] - a[0]) / n) * d];
+      });
+    const shoreward = (d) => {
+      const o = offsetLine(SHORE, d);
+      return path([[-120, -120], [o[0][0], -120], ...o, [120, o[o.length - 1][1]], [120, 120], [-120, 120]]);
+    };
+    const relief = lay.basemap;
+    const geo = {
+      // глибини: що глибше, то темніше
+      deep: relief ? path([[-120, -120], [120, -120], [120, 120], [-120, 120]]) : '',
+      d30: relief ? shoreward(12) : '',
+      d20: relief ? shoreward(5) : '',
+      d10: relief ? shoreward(1.6) : '',
+      d5: relief ? shoreward(0.5) : '',
+      land: path([[-120, -120], [-40, -120], ...COASTLINE, [120, 14], [120, 120], [-120, 120]]),
+      coast: path(COASTLINE, false),
+      // висоти: низовини світло-зелені, плато бежеве, вища місцевість темніша
+      upland: relief
+        ? path([[-120, -120], [-40, -120], [-38, -60], [-34, -46], [-30, -36], [-22, -26], [-16, -14], [-14, 4], [-16, 24], [-6, 28], [10, 27], [26, 32], [44, 30], [120, 32], [120, 120], [-120, 120]])
+        : '',
+      lowland: relief
+        ? [
+            [[-0.8, 2.3], [-0.5, 4.0], [0.5, 5.7], [1.8, 7.1], [1.0, 8.2], [-0.6, 8.4], [-2.2, 7.6], [-2.6, 5.4], [-2.2, 3.2]],
+            [[-0.4, 5.6], [0.2, 9], [-0.2, 13], [-1.0, 17], [-1.6, 22], [-3.8, 22], [-3.4, 15], [-2.8, 10], [-2.6, 6.5]],
+            [[-3.9, 4.8], [-4.6, 9], [-6.1, 13], [-7.7, 18], [-9.1, 23], [-11.8, 22.6], [-10.4, 16.2], [-8.9, 11.2], [-7.2, 7.2], [-6.1, 4.4]],
+            [[-5.0, -18.6], [-7.6, -17.0], [-10.0, -14.6], [-12.8, -12.8], [-13.4, -15.0], [-11.2, -17.2], [-8.8, -19.4], [-6.8, -20.4]],
+            [[-21.3, -46], [-24.5, -50.5], [-30, -48.5], [-34.5, -41], [-38, -33], [-35, -26], [-31, -28], [-27, -36], [-23, -42]],
+            [[19.4, 14.6], [22.2, 14.8], [22.6, 18], [22.1, 23.5], [19.6, 23.5], [19.6, 18]],
+            [[28.6, 16.6], [31.8, 16.8], [32.6, 21], [33.8, 30], [34, 37], [33, 44], [29.8, 44], [29.6, 36], [28.6, 30], [28.8, 21]],
+            [[3.2, 8.4], [4.8, 9.0], [8.2, 9.6], [11.7, 12.6], [14.7, 15.7], [18.5, 14.9], [18.3, 16.3], [14.4, 17.0], [11.2, 14.0], [7.8, 10.8], [4.4, 10.2]],
+          ].map((p) => path(p)).join(' ')
+        : '',
+      urban: relief
+        ? [
+            [[-0.6, -11.4], [0.5, -8.8], [1.3, -6.1], [1.3, -3.6], [0.8, -2.4], [0.2, -1.1], [-0.6, 0.6], [-1.2, 2.3], [-1.0, 4.2], [-1.6, 6.0], [-4.2, 6.2], [-7.2, 4.0], [-9.2, 0], [-9.2, -6], [-6.2, -10], [-3.2, -12.2]],
+            [[-5.8, -17.8], [-6.6, -19.2], [-7.2, -21.0], [-8.6, -23.0], [-10.6, -22.2], [-9.8, -19.8], [-8.2, -18.4]],
+            [[18.2, 15.2], [19.8, 15.0], [19.9, 17.4], [18.4, 17.6]],
+          ].map((p) => path(p)).join(' ')
+        : '',
+      parks: relief ? [path([[-0.1, -2.9], [0.9, -2.5], [0.6, -1.6], [-0.3, -1.9]]), path([[-1.6, -9.6], [-0.4, -9.0], [-0.8, -7.8], [-2.0, -8.3]])].join(' ') : '',
+      limans: LIMANS.map((p) => path(p)).join(' '),
+      // Моли: Карантинний, Новий, Нафтогавань, Рейдовий з маяком; порт Чорноморськ.
+      piers: [
+        [[0.3, -0.6], [1.3, -0.5]],
+        [[0.0, 0.2], [1.1, 0.35]],
+        [[-0.4, 1.4], [0.8, 1.6]],
+        [[1.55, -0.7], [1.7, 1.9]],
+        [[-6.9, -20.4], [-5.5, -21.3]],
+        [[-7.6, -21.6], [-6.3, -22.5]],
+      ].map((p) => path(p, false)).join(' '),
+      pierOuter: Math.max(4, 0.16 * K + 2),
+      pierInner: Math.max(2, 0.16 * K),
+    };
+    const place = (x, y, text, css) => add(at(x, y) + css, text);
+    const town = "font:500 11px 'IBM Plex Sans',sans-serif;color:#4F5852;white-space:nowrap;transform:translate(-100%,-50%);";
+    const north = "font:500 11px 'IBM Plex Sans',sans-serif;color:#4F5852;white-space:nowrap;transform:translate(-50%,-125%);";
+    const water = "font:italic 500 12px 'IBM Plex Sans',sans-serif;color:#2F5675;white-space:nowrap;transform:translate(-50%,-50%);";
+    const height = "font:italic 10px 'IBM Plex Mono',monospace;color:#7A6A45;white-space:nowrap;transform:translate(-50%,-50%);";
+    const depth = "font:10px 'IBM Plex Mono',monospace;color:#2F5675;white-space:nowrap;";
+    if (lay.basemap) {
+      place(-4.5, -4, 'ОДЕСА', "font:700 18px 'IBM Plex Sans',sans-serif;letter-spacing:0.12em;color:#7D8178;white-space:nowrap;transform:translate(-50%,-50%);");
+      place(-1.3, 3.2, 'Пересип', town);
+      place(0.6, -2.4, 'Ланжерон', town);
+      place(1.1, -6.1, 'Аркадія', town);
+      place(-0.5, -11.2, 'Великий Фонтан', town);
+      place(-9.2, -21.8, 'Чорноморськ', town);
+      place(-12.6, -31.6, 'Санжійка', town);
+      place(-22.4, -45.4, 'Затока', town);
+      place(2.4, 8.6, 'Лузанівка', town);
+      place(4.8, 9.2, 'Крижанівка', north);
+      place(8.2, 9.8, 'Фонтанка', north);
+      place(14.7, 15.9, 'Григорівка', north);
+      place(19.0, 15.4, 'Південний', north);
+      place(34.6, 16.4, 'Коблеве', north);
+      place(61.5, 15.3, 'Очаків', north);
+      place(-3.4, 17, 'Куяльницький лиман', town);
+      place(-10.6, 20.5, 'Хаджибейський лиман', town);
+      place(-12.8, -13.2, 'Сухий лиман', town);
+      place(-31, -37, 'Дністровський лиман', water);
+      place(31.4, 33, 'Тилігульський лиман', water);
+      place(5.6, 5.6, 'Одеська затока', water);
+      place(16, -18, 'Чорне море', "font:italic 500 16px 'IBM Plex Sans',sans-serif;letter-spacing:0.08em;color:#2F5675;white-space:nowrap;transform:translate(-50%,-50%);");
+      place(-6.5, -8.6, '+45 м', height);
+      place(-1.6, 6.0, '+3 м', height);
+      place(-20, -10, '+60 м', height);
+      place(2.0, -7.6, '5 м', depth);
+      place(3.2, -7.6, '10 м', depth);
+      place(6.6, -8.0, '20 м', depth);
+      place(13.6, -8.4, '30 м', depth);
+      add(at(1.7, 1.9) + 'width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#C62828;box-shadow:0 0 0 2px #FFFFFF;');
+      place(1.7, 1.9, 'Воронцовський маяк', "font:500 10px 'IBM Plex Sans',sans-serif;color:#3D464D;white-space:nowrap;transform:translate(8px,-50%);");
+    }
+    if (lay.rings) {
+      for (const r of feed?.settings?.site?.ranges_km ?? []) {
+        add(circle(0, 0, r, 'border:1px dashed rgba(28,35,40,0.28);'));
+        add(at(r * 0.72 + 0.2, -r * 0.72) + "font:11px 'IBM Plex Mono',monospace;color:#34536A;", `${r} км`);
+      }
+    }
+    const radar = feed?.settings?.site?.radar;
+    const projects = ([lon, lat]) => [
+      (lon - radar.lon) * 111.32 * Math.cos(rad(radar.lat)), (lat - radar.lat) * 111.2,
+    ];
+    const zonePaths = [];
+    if (radar) {
+      for (const feature of feed.settings.zones.features) {
+        const { kind, name } = feature.properties;
+        const { type, coordinates } = feature.geometry;
+        if (kind === 'sonar' && subOn && type === 'LineString') {
+          for (const position of coordinates) {
+            add(at(...projects(position)) + 'width:6px;height:6px;margin:-3px;border-radius:50%;background:#1F3F5A;');
+          }
+        }
+        const zoneVisible = ((kind === 'restricted' || kind === 'protected') && lay.zones) ||
+          (kind === 'fairway' && lay.fairway);
+        if (!zoneVisible || type !== 'Polygon') continue;
+        const points = coordinates[0].map((position) => scr(...projects(position)));
+        const color = kind === 'restricted' ? '#D64545' : '#2F6FB0';
+        zonePaths.push({ points: points.map((p) => p.join(',')).join(' '), color });
+        const top = points.reduce((a, b) => a[1] < b[1] ? a : b);
+        add('position:absolute;left:calc(50% + ' + top[0] + 'px);top:calc(50% + ' + (top[1] - 16) + 'px);' + mono + 'color:' + color + ';', name);
+      }
+    }
+
+    // --- Цілі -----------------------------------------------------------------------------
+    // Рух наживо: кожна ціль йде своїм курсом і швидкістю. Запис йде по колу кожні 8 хв часу даних.
+    const ALL = feed?.objects() ?? [];
+    const SUB = ALL.filter((o) => o.fr === 'sub');
+    const byId = Object.fromEntries(ALL.map((o) => [o.id, o]));
+    const shown = ALL.filter((o) => (o.fr !== 'sub' || subOn) && (lay.neutral || o.aff !== 'neutral'));
+
+    const selectedRaw = st.selected;
+    const selected = shown.some((o) => o.id === selectedRaw) ? selectedRaw : null;
+    const cardOpen = st.cardOpen ?? true;
+
+    // Показ цілі на карті: центр на ній, масштаб не менший за «наближений», картка відкрита.
+    const focusOn = (id) => {
+      const o = byId[id];
+      if (!o) return;
+      feed?.select(id);
+      set({
+        selected: id,
+        cardOpen: true,
+        center: xy(o.az, o.km),
+        zoom: Math.max(zi, homeZoom + 1),
+        subOn: o.fr === 'sub' ? true : subOn,
+        layers: o.aff === 'neutral' ? { ...lay, neutral: true } : lay,
+        searchOpen: false,
+        query: '',
+        openGroup: null,
+      });
+    };
+
+    const QUAT = 'M8.2 8.2 A5.4 5.4 0 1 1 17.8 8.2 A5.4 5.4 0 1 1 17.8 17.8 A5.4 5.4 0 1 1 8.2 17.8 A5.4 5.4 0 1 1 8.2 8.2 Z';
+    const FRAME = {
+      surface: { friend: 'M3 13 A10 10 0 1 1 23 13 A10 10 0 1 1 3 13 Z', hostile: 'M13 2 L24 13 L13 24 L2 13 Z', unknown: QUAT, neutral: 'M6 6 H20 V20 H6 Z' },
+      sub: { friend: 'M3 7 A10 10 0 0 0 23 7', hostile: 'M2 5 L13 22 L24 5', unknown: 'M2 6 Q2 15 7.5 16 Q13 25 18.5 16 Q24 15 24 6', neutral: 'M5 5 V21 H21 V5' },
+    };
+    const FILL = { friend: '#80E0FF', hostile: '#FF8080', unknown: '#FFFF80', neutral: '#AAFFAA' };
+    const TEXT = { hostile: '#A12C2C', unknown: '#6E6200', friend: '#1F5F99', neutral: '#2F7A3A' };
+    const SOFT = { hostile: 'rgba(214,69,69,0.12)', unknown: 'rgba(224,180,0,0.16)', neutral: 'rgba(95,160,95,0.14)', friend: 'rgba(59,143,196,0.12)' };
+    const AFF_LABEL = { hostile: 'противник', unknown: 'невідомий', friend: 'свій', neutral: 'нейтральний' };
+    const frameOf = (fr, aff) => {
+      const d = FRAME[fr][aff];
+      return { fillD: fr === 'sub' ? d + ' Z' : d, strokeD: d, fill: FILL[aff], opacity: aff === 'neutral' ? 0.7 : 1 };
+    };
+    const corners = ['top left', 'top right', 'bottom left', 'bottom right']
+      .map((p) => `linear-gradient(#0E3A63,#0E3A63) ${p}/12px 2px no-repeat,linear-gradient(#0E3A63,#0E3A63) ${p}/2px 12px no-repeat`)
+      .join(',');
+
+    const visible = { hostile: 0, unknown: 0 };
+    const groups = [];
+    for (const object of shown) {
+      const [x, y] = xy(object.az, object.km);
+      const [sx, sy] = scr(x, y);
+      if (Math.abs(sx) < (this.layer?.clientWidth ?? 1040) / 2 &&
+          Math.abs(sy) < (this.layer?.clientHeight ?? 820) / 2 && visible[object.aff] !== undefined) visible[object.aff]++;
+      const near = zi < homeZoom && groups.find((group) => Math.hypot(group.x - x, group.y - y) * K <= 44);
+      if (near) near.members.push({ object, x, y });
+      else groups.push({ x, y, members: [{ object, x, y }] });
+    }
+    const clusters = groups.filter(({ members }) => members.length > 1).map(({ members }) => {
+      const x = members.reduce((sum, member) => sum + member.x, 0) / members.length;
+      const y = members.reduce((sum, member) => sum + member.y, 0) / members.length;
+      const id = members[0].object.id;
+      const open = members.some(({ object }) => object.id === st.openGroup);
+      const [, sy] = scr(x, y);
+      return {
+        count: members.length,
+        label: `Показати обʼєкти в групі, кількість: ${members.length}`,
+        expanded: String(open),
+        position: at(x, y),
+        listPosition: at(x, y) + (sy < 0 ? 'transform:translate(-50%,21px);' : 'transform:translate(-50%,calc(-100% - 21px));'),
+        open,
+        toggle: () => set({ openGroup: open ? null : id }),
+        members: members.map(({ object }) => ({
+          name: `${object.id} · ${object.type}`,
+          pick: () => focusOn(object.id),
+        })),
+      };
+    });
+    const objects = groups.filter(({ members }) => members.length === 1).map(({ members }) => {
+      const o = members[0].object;
+      const [x, y] = xy(o.az, o.km);
+      const [sx, sy] = scr(x, y);
+      const pos = at(x, y);
+      const vlen = o.fr === 'sub' ? o.kn * 4 : Math.max(10, Math.min(60, o.kn * 1.6));
+      const isNew = o.mark === 'new';
+      const label = o.label || '';
+      const labelVisible = !!label && (lay.labels || o.aff === 'hostile' || isNew || o.id === selected);
+      const trail = [];
+      const trailDot = (tx, ty, i) => ({
+        style: at(tx, ty) + `width:3px;height:3px;border-radius:50%;pointer-events:none;background:${TEXT[o.aff]};opacity:${(11 - i) / 14};`,
+      });
+      if (feed && lay.trails && o.aff !== 'neutral' && o.kn > 0) {
+        o.history.forEach((sample, index) => {
+          const [tx, ty] = xy(sample.bearing_deg, sample.range_km);
+          trail.push(trailDot(tx, ty, index + 1));
+        });
+      }
+      const r = {
+        trail,
+        ...frameOf(o.fr, o.aff),
+        symbolStyle: pos + 'transform:translate(-50%,-50%);overflow:visible;',
+        hasVector: lay.vectors && o.kn > 0,
+        vectorStyle: pos + `width:${vlen}px;height:0;border-top:1.5px ${o.fr === 'sub' ? 'dashed' : 'solid'} ${TEXT[o.aff]};transform-origin:0 0;transform:rotate(${o.hdg - 90}deg);`,
+        ringed: !!o.analysis?.in_restricted_zone,
+        ringStyle: pos + 'width:36px;height:36px;transform:translate(-50%,-50%);box-sizing:border-box;border:2px solid #D64545;border-radius:50%;',
+        isNew,
+        newRingStyle: pos + 'width:38px;height:38px;transform:translate(-50%,-50%);box-sizing:border-box;border:2.5px solid #C27A00;border-radius:50%;',
+        badgeStyle: `position:absolute;left:calc(50% + ${(sx + 8).toFixed(1)}px);top:calc(50% + ${(sy - 20).toFixed(1)}px);padding:0 3px;font:700 10px/14px 'IBM Plex Mono',monospace;color:#FFFFFF;background:#C27A00;border-radius:2px;`,
+        focused: o.id === selected,
+        focusStyle: pos + `width:52px;height:52px;transform:translate(-50%,-50%);background:${corners};`,
+        hasLabel: labelVisible,
+        label,
+        labelStyle: `position:absolute;${o.mark === 'above' ? `left:calc(50% + ${(sx - 40).toFixed(1)}px);top:calc(50% + ${(sy - 26).toFixed(1)}px);` : `left:calc(50% + ${(sx + 17).toFixed(1)}px);top:calc(50% + ${sy.toFixed(1)}px);transform:translateY(-50%);`}font:500 11px 'IBM Plex Mono',ui-monospace,monospace;color:${TEXT[o.aff]};background:rgba(255,255,255,0.92);border:1px solid rgba(28,35,40,0.35);padding:1px 4px;white-space:nowrap;`,
+        aria: `${o.id}, ${o.type}, ${AFF_LABEL[o.aff]}. Показати картку`,
+        pick: () => { feed?.select(o.id); set({ selected: o.id, cardOpen: true }); },
+        hitStyle: pos + 'width:30px;height:30px;transform:translate(-50%,-50%);padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;',
+        passive: !!o.span,
+        bearingStyle: '',
+        ellipseStyle: '',
+      };
+      if (o.span) {
+        const [kmin, kmax] = o.span;
+        const mid = (kmin + kmax) / 2;
+        const [mx, my] = xy(o.az, mid);
+        const len = Math.max(20, (kmax - kmin) * K);
+        const wid = Math.max(14, 2 * mid * Math.sin(rad(2.5)) * K);
+        r.bearingStyle = `position:absolute;left:calc(50% + ${ox.toFixed(1)}px);top:calc(50% + ${oy.toFixed(1)}px);width:${((kmax + 1.5) * K).toFixed(0)}px;height:0;border-top:1px dashed ${TEXT[o.aff]};opacity:0.7;transform-origin:0 0;transform:rotate(${o.az - 90}deg);`;
+        r.ellipseStyle = at(mx, my) + `width:${len.toFixed(0)}px;height:${wid.toFixed(0)}px;box-sizing:border-box;border:1px dashed ${TEXT[o.aff]};background:${SOFT[o.aff]};border-radius:50%;transform:translate(-50%,-50%) rotate(${o.az - 90}deg);`;
+      }
+      return r;
+    });
+
+    // --- Картка вибраної цілі --------------------------------------------------------------
+    const sel = selected ? byId[selected] : null;
+    const cardOn = !!sel && cardOpen;
+    const fmt = (n) => String(n).replace('.', ',');
+    let gen = { title: '', sub: '', facts: [], fillD: '', strokeD: '', fill: '', opacity: 1 };
+    if (sel) {
+      const warn = 'display:flex;flex-direction:column;gap:1px;padding:5px 8px;border-radius:6px;border:1px solid #E8B4B4;background:#FDF1F0;';
+      const ok = 'display:flex;flex-direction:column;gap:1px;padding:5px 8px;border-radius:6px;border:1px solid #D6DAD2;background:#FFFFFF;';
+      const facts = [
+        ['Положення', `${fmt(sel.km.toFixed(1))} км · аз. ${Math.round(sel.az)}°`, false],
+        ['Рух', sel.kn ? `курс ${sel.hdg}° · ${sel.kn} вуз.` : 'нерухома', false],
+        sel.fr === 'sub' ? ['Глибина', sel.depth, false] : ['AIS', sel.ais ? 'є, збігається з треком' : 'немає сигналу', !sel.ais],
+        ['Джерело', sel.fr === 'sub' ? 'ГАС, активний режим' : 'берегова РЛС', false],
+      ];
+      gen = {
+        ...frameOf(sel.fr, sel.aff),
+        title: `${sel.id} · ${sel.type}`,
+        sub: `${AFF_LABEL[sel.aff]}${sel.fr === 'sub' ? ' · під водою' : ''}`,
+        facts: facts.map(([label, value, bad]) => ({ label, value, boxStyle: bad ? warn : ok })),
+      };
+    }
+
+    // --- Події ------------------------------------------------------------------------------
+    const evs = (feed?.events ?? []).filter((e) => subOn || !e.sub);
+    const KIND = {
+      threat: { tag: 'ЗАГРОЗА', color: '#A12C2C', bg: '#FDE2E0' },
+      new: { tag: 'НОВИЙ', color: '#7A4F00', bg: '#FFE3A8' },
+      info: { tag: 'ІНФО', color: '#3D464D', bg: '#E6E9E3' },
+    };
+    const evFilter = st.evFilter || 'all';
+    const chip = (on) =>
+      `min-height:32px;padding:0 10px;font:500 12px 'IBM Plex Sans',sans-serif;border-radius:6px;${on ? 'color:#0E3A63;background:#DCE8F4;border:1px solid #9DBFE0;' : 'color:#1C2328;background:#FFFFFF;border:1px solid #C9CEC6;'}`;
+    const evFilters = [['all', 'Усі'], ['threat', 'ЗАГРОЗА'], ['new', 'НОВИЙ'], ['info', 'ІНФО']].map(([id, label]) => ({
+      label,
+      pressed: evFilter === id ? 'true' : 'false',
+      style: chip(evFilter === id),
+      pick: () => set({ evFilter: id }),
+    }));
+    const eventRows = evs
+      .filter((e) => evFilter === 'all' || e.kind === evFilter)
+      .map((e) => ({
+        t: e.t,
+        tag: KIND[e.kind].tag,
+        text: e.text,
+        tagStyle: `padding:1px 5px;font:600 10px 'IBM Plex Mono',monospace;letter-spacing:0.04em;color:${KIND[e.kind].color};background:${KIND[e.kind].bg};border-radius:3px;`,
+        pick: () => focusOn(e.obj),
+      }));
+
+    // --- Пошук ------------------------------------------------------------------------------
+    const q = (st.query || '').trim().toLowerCase();
+    const matches = q
+      ? ALL.map((o) => {
+          const id = o.id.toLowerCase();
+          const rank = id === q ? 0 : id.startsWith(q) ? 1 : id.includes(q) ? 2 : o.type.toLowerCase().includes(q) ? 3 : -1;
+          return { o, rank };
+        })
+          .filter((m) => m.rank >= 0)
+          .sort((a, b) => a.rank - b.rank || a.o.id.localeCompare(b.o.id))
+          .slice(0, 8)
+      : [];
+    const suggestions = matches.map(({ o }) => ({
+      label: `${o.id} · ${o.type}${o.fr === 'sub' ? ' · під водою' : ''}`,
+      pick: () => focusOn(o.id),
+    }));
+    const onQuery = (e) => set({ query: e.target.value });
+    const onSearchKey = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (matches[0]) focusOn(matches[0].o.id);
+      } else if (e.key === 'Escape') {
+        set({ searchOpen: false, query: '' });
+      }
+    };
+
+    // --- Панелі, перемикачі, кнопки ----------------------------------------------------------
+    const btn = (on) =>
+      `display:flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;font:500 14px 'IBM Plex Sans',sans-serif;border-radius:6px;${on ? 'color:#0E3A63;background:#DCE8F4;border:1px solid #9DBFE0;' : 'color:#1C2328;background:#FFFFFF;border:1px solid #C9CEC6;'}`;
+    const togglePanel = (name) => set({ panel: panel === name ? null : name });
+    const panelButtons = [['layers', 'Шари'], ['events', 'Події'], ['help', 'Довідка']].map(([id, label]) => ({
+      label,
+      expanded: panel === id ? 'true' : 'false',
+      toggle: () => togglePanel(id),
+      style: btn(panel === id),
+      hasBadge: id === 'events',
+      badge: String(evs.length),
+      badgeStyle: "min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;font:600 11px/18px 'IBM Plex Mono',monospace;color:#FFFFFF;background:#C62828;",
+    }));
+    const toggleSub = () => set({ subOn: !subOn });
+    const LAYER_ROWS = [
+      ['basemap', 'Суходіл і глибини', 'відтінки висот і глибин, назви місць'],
+      ['zones', 'Зони й порт', 'зона обмеження, обʼєкт охорони'],
+      ['rings', 'Кільця дальності', '5 / 10 / 15 км від РЛС'],
+      ['fairway', 'Фарватер', 'коридор до порту'],
+      ['vectors', 'Вектори руху', 'куди йде ціль'],
+      ['trails', 'Сліди руху', 'до 10 попередніх точок'],
+      ['labels', 'Підписи цілей', 'противник і нові підписані завжди'],
+      ['neutral', 'Цивільні судна', 'нейтральні цілі'],
+    ];
+    const layerRows = [
+      ...LAYER_ROWS.map(([k, name, hint]) => ({ name, hint, on: lay[k], toggle: () => set({ layers: { ...lay, [k]: !lay[k] } }) })),
+      { name: 'Підводний простір', hint: 'контакти ГАС на тій самій карті', on: subOn, toggle: toggleSub },
+    ];
+    const helpTab = st.helpTab || 'signs';
+    const helpTabs = [['signs', 'Умовні знаки'], ['controls', 'Керування']].map(([id, label]) => ({
+      label,
+      pressed: helpTab === id ? 'true' : 'false',
+      style: chip(helpTab === id),
+      pick: () => set({ helpTab: id }),
+    }));
+    const signGroups = [['surface', 'Надводні'], ['sub', 'Підводні']].map(([fr, title]) => ({
+      title,
+      items: ['friend', 'hostile', 'unknown', 'neutral'].map((aff) => ({ ...frameOf(fr, aff), label: AFF_LABEL[aff] })),
+    }));
+
+    const sections = {
+      overview: { label: 'Обстановка', tabs: [
+        ['seaPpi', 'Огляд РЛС'], ['seaThreat', 'Сектори'], ['seaWaterfall', 'Водоспад'],
+        ['seaCourse', 'Курси'], ['seaCpa', 'Зближення'], ['types', 'За типами'], ['activity', 'Активні треки'],
+        ...(subOn ? [['subCpa', 'Зближення під водою']] : []),
+      ] },
+      environment: { label: 'Акваторія', tabs: [
+        ['coastalProfile', 'Профіль глибин'], ['channelProfile', 'Фарватер'], ['waterLevel', 'Рівень води'],
+        ['wind', 'Вітер'], ['waves', 'Хвилювання'],
+      ] },
+      signals: { label: 'Сигнали', tabs: [
+        ['subBtr', 'Пеленги BTR'], ['subDepth', 'Розріз контакту'], ['signal', 'Спектрограма'],
+      ] },
+      diagnostics: { label: 'Стан даних', tabs: [
+        ['freshness', 'Свіжість треків'], ['frameInterval', 'Інтервал кадрів'],
+        ['interruptions', 'Перерви потоку'], ['events', 'Журнал подій'],
+      ] },
+    };
+    const section = st.analyticsSection || 'overview';
+    const allowed = sections[section].tabs;
+    const rememberedTab = st.analyticsTabs?.[section];
+    const tab = allowed.some(([id]) => id === rememberedTab) ? rememberedTab : allowed[0][0];
+    const analyticsModes = Object.entries(sections).map(([id, { label }]) => ({
+      label,
+      pressed: String(id === section),
+      style: chip(id === section),
+      pick: () => set({ analyticsSection: id }),
+    }));
+    const base = "min-height:36px;padding:0 12px;font:500 13px 'IBM Plex Sans',sans-serif;border-radius:6px;";
+    const tabs = allowed.map(([id, label]) => ({
+      label,
+      pressed: tab === id ? 'true' : 'false',
+      style: tab === id ? base + 'color:#0E3A63;background:#DCE8F4;border:1px solid #9DBFE0;' : base + 'color:#1C2328;background:#FFFFFF;border:1px solid #C9CEC6;',
+      pick: () => set({ analyticsTabs: { ...st.analyticsTabs, [section]: id } }),
+    }));
+    const overviewCounts = [['hostile', 'Противник'], ['unknown', 'Невідомі'], ['friend', 'Свої']]
+      .map(([aff, label]) => ({ label, count: shown.filter((object) => object.aff === aff).length }));
+
+    const subThreats = SUB.filter((o) => o.aff === 'hostile' || o.aff === 'unknown').length;
+    const scaleKm = [1, 2, 5, 10, 20, 30].find((k) => k * K >= 60 && k * K <= 160) || 5;
+    const time = feed?.time?.slice(11, 19) ?? '--:--:--';
+    const threat = feed?.threat;
+
+    // --- Перетягування й колесо миші ---------------------------------------------------------
+    // Під час перетягування шар карти зсувається CSS-трансформацією, а новий центр записується
+    // в стан лише після відпускання: так рух плавний і не перемальовує все щокадру.
+    const NODRAG = 'button, input, label, a, section, aside, [role=alert], [data-nodrag]';
+    const onDown = (e) => {
+      if (e.button) return;
+      if (e.target.closest && e.target.closest(NODRAG)) return;
+      if (st.openGroup) set({ openGroup: null });
+      this.drag = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch (err) {
+        // без захоплення вказівника перетягування теж працює, поки курсор над картою
+      }
+    };
+    const onMove = (e) => {
+      const d = this.drag;
+      if (!d) return;
+      d.dx = e.clientX - d.x;
+      d.dy = e.clientY - d.y;
+      if (this.layer) this.layer.style.transform = `translate(${d.dx}px, ${d.dy}px)`;
+    };
+    const onUp = () => {
+      const d = this.drag;
+      this.drag = null;
+      if (!d) return;
+      if (Math.abs(d.dx) + Math.abs(d.dy) < 3) {
+        if (this.layer) this.layer.style.transform = '';
+        return;
+      }
+      this.dragReset = true;
+      set({ center: [cx - d.dx / K, cy + d.dy / K] });
+    };
+    const onWheel = (e) => {
+      if (e.target.closest && e.target.closest('section, aside, [data-nodrag]')) return;
+      const now = Date.now();
+      if (this.lastWheel && now - this.lastWheel < 250) return;
+      this.lastWheel = now;
+      set({ zoom: Math.max(0, Math.min(ZOOMS.length - 1, zi + (e.deltaY < 0 ? 1 : -1))) });
+    };
+
+    return {
+      geo,
+      zonePaths,
+      analyticsChart: feed?.chart(tab) ?? window.seaEmptyChart,
+      analyticsTitle: allowed.find(([id]) => id === tab)?.[1] ?? 'Аналітика',
+      analyticsModes,
+      showOverviewCounts: section === 'overview',
+      showEnvironmentNote: section === 'environment',
+      showDiagnosticsNote: section === 'diagnostics' || (section === 'signals' && tab !== 'subBtr'),
+      diagnosticsNote: section === 'signals'
+        ? 'Виберіть об’єкт на карті. Для розрізу потрібен підводний контакт.'
+        : tab === 'frameInterval' || tab === 'interruptions'
+          ? 'Інтервал вимірюється між надходженнями кадрів. Пауза не враховується.'
+          : tab === 'events' ? 'Надійшло подій за поточне підключення. Записи доступні в панелі «Події».'
+            : 'Час від останнього отриманого оновлення кожного треку.',
+      overviewCounts,
+      signalChart: feed?.chart("signal") ?? window.seaEmptyChart,
+      setLayer: (el) => {
+        this.layer = el;
+      },
+      onDown,
+      onMove,
+      onUp,
+      onWheel,
+      // рядок інструментів
+      panelButtons,
+      analyticsOpen,
+      // правий край карти: стрілка півночі, масштаб, легенда лишаються під панеллю «Аналітика»
+      rightPx: 12,
+      rightPx2: 60,
+      analyticsExpanded: analyticsOpen ? 'true' : 'false',
+      toggleAnalytics: () => set({ analytics: !analyticsOpen }),
+      analyticsBtnStyle: btn(analyticsOpen),
+      searchOpen: !!st.searchOpen,
+      searchExpanded: st.searchOpen ? 'true' : 'false',
+      toggleSearch: () => set({ searchOpen: !st.searchOpen, query: '' }),
+      searchBtnStyle: `display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border-radius:6px;${st.searchOpen ? 'color:#0E3A63;background:#DCE8F4;border:1px solid #9DBFE0;' : 'color:#1C2328;background:#FFFFFF;border:1px solid #C9CEC6;'}`,
+      query: st.query || '',
+      onQuery,
+      onSearchKey,
+      suggestions,
+      hasSuggestions: suggestions.length > 0,
+      notFound: !!q && suggestions.length === 0,
+      subOn,
+      subChecked: subOn ? 'true' : 'false',
+      toggleSub,
+      switchStyle: `display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px 0 8px;font:500 14px 'IBM Plex Sans',sans-serif;border-radius:6px;${subOn ? 'color:#0E3A63;background:#DCE8F4;border:1px solid #9DBFE0;' : 'color:#1C2328;background:#FFFFFF;border:1px solid #C9CEC6;'}`,
+      trackStyle: `position:relative;width:34px;height:20px;flex:none;border-radius:10px;transition:background 0.15s;${subOn ? 'background:#1F6FB0;' : 'background:#B9BFB7;'}`,
+      knobStyle: `position:absolute;top:2px;left:${subOn ? 16 : 2}px;width:16px;height:16px;border-radius:50%;background:#FFFFFF;box-shadow:0 1px 2px rgba(28,35,40,0.3);transition:left 0.15s;`,
+      subThreats: String(subThreats),
+      subCountStyle: `min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;font:600 11px/18px 'IBM Plex Mono',monospace;text-align:center;${subOn ? 'color:#FFFFFF;background:#C62828;' : 'color:#3D464D;background:#E6E9E3;'}`,
+      paused,
+      pausedStr: paused ? 'true' : 'false',
+      togglePause: () => feed?.togglePause(),
+      liveText: `${paused ? 'Пауза' : feed?.status ?? 'Підключення…'} · ${time}`,
+      liveStyle: `display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;font:500 13px 'IBM Plex Mono',monospace;border-radius:6px;${paused ? 'color:#7A4F00;background:#FBF1DC;border:1px solid #E8C983;' : 'color:#1C2328;background:#FFFFFF;border:1px solid #C9CEC6;'}`,
+      liveDotStyle: `width:8px;height:8px;border-radius:50%;background:${paused ? '#C27A00' : '#2F9E5B'};`,
+      zoomIn: () => set({ zoom: Math.min(ZOOMS.length - 1, zi + 1) }),
+      zoomOut: () => set({ zoom: Math.max(0, zi - 1) }),
+      home: () => set({ zoom: homeZoom, center: [0, 0] }),
+      // карта
+      shapes,
+      objects,
+      clusters,
+      stationOn: !!radar,
+      stationStyle: `position:absolute;left:calc(50% + ${ox.toFixed(1)}px);top:calc(50% + ${oy.toFixed(1)}px);transform:translate(-50%,-60%);`,
+      stationLabelStyle: `position:absolute;left:calc(50% + ${(ox - 76).toFixed(1)}px);top:calc(50% + ${(oy - 8).toFixed(1)}px);padding:1px 3px;font:600 11px 'IBM Plex Mono',monospace;color:#1C2328;background:rgba(255,255,255,0.8);`,
+      stationLabel: subOn ? 'РЛС · ГАС' : 'РЛС',
+      scaleText: `${scaleKm} км`,
+      scaleBarStyle: `width:${(scaleKm * K).toFixed(0)}px;height:6px;box-sizing:border-box;border:1.5px solid #3D464D;border-top:0;`,
+      toastOn: !!threat && threat.expires > performance.now(),
+      toastText: threat?.text ?? '',
+      toastShow: () => {
+        if (threat) focusOn(threat.obj);
+        if (feed) feed.threat = undefined;
+        set({ toastClosed: true });
+      },
+      toastClose: () => {
+        if (feed) feed.threat = undefined;
+        set({ toastClosed: true });
+      },
+      // накладні панелі
+      panelOpen: !!panel,
+      panelTitle: panel === 'layers' ? 'Шари' : panel === 'events' ? 'Події' : 'Довідка',
+      closePanel: () => set({ panel: null }),
+      isLayers: panel === 'layers',
+      isEvents: panel === 'events',
+      isHelp: panel === 'help',
+      layerRows,
+      visible,
+      evFilters,
+      eventRows,
+      helpTabs,
+      helpSigns: helpTab === 'signs',
+      helpControls: helpTab === 'controls',
+      signGroups,
+      // картка
+      cardOn,
+      isGenCard: cardOn,
+      closeCard: () => { feed?.select(null); set({ cardOpen: false }); },
+      gen,
+      // аналітика
+      tabs,
+    };
+  }
+}
+</script>
+</body>
+</html>

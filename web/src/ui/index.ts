@@ -14,10 +14,11 @@ export interface UiDeps {
   map: RadarMap;
   store: Store;
   feed: Feed;
+  toggleAnalytics(): boolean;
 }
 
 /** Звʼязує панель інструментів і панелі з картою, store і джерелом даних. */
-export function createUi({ toolbarHost, overlayHost, map, store, feed }: UiDeps): void {
+export function createUi({ toolbarHost, overlayHost, map, store, feed, toggleAnalytics }: UiDeps): void {
   const suggest = (query: string) => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
@@ -36,6 +37,7 @@ export function createUi({ toolbarHost, overlayHost, map, store, feed }: UiDeps)
   };
 
   const toolbar = createToolbar({
+    toggleAnalytics,
     suggest,
     search(query) {
       const [match] = suggest(query);
