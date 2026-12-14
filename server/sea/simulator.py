@@ -13,12 +13,25 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from . import geo, signals
-from .scenario import KIND_LABEL, Spawner, describe, fmt_km, initial_tracks, round_bearing, targets_word
+from .scenario import GROUP_LABEL, KIND_LABEL, Spawner, describe, fmt_km, initial_tracks, round_bearing, targets_word
 from .tracks import Goto, Track
 
 Message = dict[str, Any]
 SUBSTEP_S = 1.0  # найбільший крок інтегрування, с часу даних
 SURVEY_S = 120.0  # скільки свій НПА обстежує міну
+# Горизонт загрози (хв) для рівнів danger / warning: повітряні цілі швидкі, підводні повільні.
+THREAT_HORIZON_MIN = {"surface": (15, 30), "subsurface": (60, 120), "air": (5, 10), "ground": (10, 20)}
+# Свої бойові одиниці знищують ворожі цілі поблизу: тип → (шари цілей, радіус дії км, імовірність ураження за секунду).
+# Вантажівки колони беззбройні; невідомі цілі не вражаються, поки їх не визначено як противника.
+WEAPONS: dict[str, tuple[tuple[str, ...], float, float]] = {
+    "sam": (("air",), 3.5, 0.04),
+    "apc": (("ground",), 1.5, 0.05),
+    "patrol": (("surface", "air"), 3.0, 0.03),
+    "warship": (("surface", "air"), 6.0, 0.04),
+    "helicopter": (("air", "surface"), 3.0, 0.03),
+    "fighter": (("air",), 5.0, 0.05),
+}
+SEA_LAYERS = ("surface", "subsurface")
 
 
 class SeaSimulator:
@@ -81,7 +94,7 @@ class SeaSimulator:
             t_lo, t_hi = res["tcpa_span_min"]
         level = "none"
         if tr.aff in ("hostile", "unknown") and tr.kn > 0 and t_hi > 0:
-            horizon = (15, 30) if tr.layer == "surface" else (60, 120)
+            horizon = THREAT_HORIZON_MIN.get(tr.layer, (15, 30))
             t_ref = max(0.0, t_lo)
             if c_min < 1.0 and t_ref <= horizon[0]:
                 level = "danger"
@@ -111,6 +124,8 @@ class SeaSimulator:
             d["ais"] = bool(tr.ais)
         if tr.depth_m:
             d["depth_m"] = list(tr.depth_m)
+        if tr.alt_m is not None:
+            d["alt_m"] = round(tr.alt_m)
         bounds = self._range_bounds(tr)
         if bounds:
             d["range_span_km"] = [round(bounds[0], 2), round(bounds[1], 2)]
@@ -155,6 +170,8 @@ class SeaSimulator:
     def _btr_sources(self, back_s: float = 0.0) -> list[tuple[float, float, bool]]:
         out = []
         for tr in self.tracks.values():
+            if tr.layer not in SEA_LAYERS:
+                continue  # ГАС чує лише морські цілі
             level = signals.SONAR_LEVEL.get(tr.kind, 0.3)
             if level <= 0:
                 continue
@@ -179,7 +196,7 @@ class SeaSimulator:
         if not self.selected:
             return []
         tr = self.tracks[self.selected]
-        if tr.layer == "surface":
+        if tr.layer != "subsurface":
             cols = [signals.doppler_column(tr.kind, i, tr.seed) for i in range(self._sig_idx - 100, self._sig_idx)]
             return [{"type": "doppler", "t": self.ts(), "id": tr.id, "history": True, "cols": cols}]
         rows = [signals.lofar_row(tr.kind, i, tr.seed) for i in range(self._lofar_idx - 40, self._lofar_idx)]
@@ -197,7 +214,7 @@ class SeaSimulator:
         tr = self.tracks.get(self.selected or "")
         if not tr:
             return []
-        if tr.layer == "surface":
+        if tr.layer != "subsurface":
             cols = [signals.doppler_column(tr.kind, i, tr.seed) for i in range(start, self._sig_idx)]
             return [{"type": "doppler", "t": self.ts(), "id": tr.id, "cols": cols}]
         if new_rows:
@@ -214,7 +231,12 @@ class SeaSimulator:
                 return []
             self._groups_flagged.add(f"new:{tr.group}")
             members = [m for m in self.tracks.values() if m.group == tr.group]
+            if tr.kind == "uav":
+                return [self._event("new", tr, f"Нова група ударних БпЛА: {targets_word(len(members))}, азимут {b}°, {r} км, "
+                                                 f"висота {round(tr.alt_m or 0)} м")]
             return [self._event("new", tr, f"Новий рій БЕК: {targets_word(len(members))}, азимут {b}°, {r} км")]
+        if tr.layer == "air" and tr.aff in ("hostile", "unknown"):
+            return [self._event("new", tr, f"Нова повітряна ціль {describe(tr)}: азимут {b}°, {r} км")]
         if tr.layer == "subsurface":
             what = "дальність невідома" if tr.sensor == "sonar_passive" else f"{r} км"
             return [self._event("new", tr, f"Новий підводний контакт {tr.id}: пеленг {b}°, {what}")]
@@ -225,14 +247,22 @@ class SeaSimulator:
     def _on_removed(self, tr: Track) -> list[Message]:
         reason = tr.remove_reason
         label = KIND_LABEL.get(tr.kind, tr.kind)
+        if reason == "destroyed":
+            verb = "збито" if tr.layer == "air" else "знищено"
+            by = f": {tr.destroyed_by}" if tr.destroyed_by else ""
+            return [self._event("info", tr, f"{tr.id} ({label}) {verb}{by}")]
         if reason == "arrived":
             if tr.group:
                 key = f"arrived:{tr.group}"
                 if key in self._groups_flagged:
                     return []
                 self._groups_flagged.add(key)
-                return [self._event("threat", tr, f"Рій БЕК ({tr.group}) досяг району порту")]
+                if tr.kind == "uav":
+                    return [self._event("threat", tr, f"Група ударних БпЛА ({tr.group}) долетіла до цілі")]
+                return [self._event("threat", tr, f"{GROUP_LABEL.get(tr.kind, 'Група')} ({tr.group}) досяг району порту")]
             if tr.aff in ("hostile", "unknown"):
+                if tr.layer == "air":
+                    return [self._event("threat", tr, f"{describe(tr)} долетів до цілі")]
                 return [self._event("threat", tr, f"{describe(tr)} досяг району порту")]
             return [self._event("info", tr, f"{tr.id} ({label}) прибуло до порту")]
         if reason == "faded":
@@ -249,11 +279,14 @@ class SeaSimulator:
         if inz and "zone" not in tr.flags:
             tr.flags.add("zone")
             key = f"zone:{tr.group}"
+            where = "над зоною" if tr.layer == "air" else "у зоні"
             if not tr.group:
-                out.append(self._event("threat", tr, f"{describe(tr)} у зоні обмеження судноплавства"))
+                out.append(self._event("threat", tr, f"{describe(tr)} {where} обмеження судноплавства"))
             elif key not in self._groups_flagged:  # для рою — одна подія на весь рій
                 self._groups_flagged.add(key)
-                out.append(self._event("threat", tr, f"Рій БЕК ({tr.group}) увійшов у зону обмеження судноплавства"))
+                verb = "над зоною" if tr.layer == "air" else "у зону"
+                out.append(self._event("threat", tr, f"{GROUP_LABEL.get(tr.kind, 'Група')} ({tr.group}) "
+                                                     f"{'зайшла' if tr.layer == 'air' else 'увійшов'} {verb} обмеження судноплавства"))
         elif not inz and "zone" in tr.flags:
             tr.flags.discard("zone")
             if not tr.group:
@@ -265,14 +298,16 @@ class SeaSimulator:
                 if tr.group not in self._groups_flagged:
                     self._groups_flagged.add(tr.group)
                     ids = sorted(m.id for m in self.tracks.values() if m.group == tr.group)
-                    out.append(self._event("threat", tr, f"Рій БЕК {ids[0]}…{ids[-1]} ({len(ids)} од.) іде на порт: "
+                    out.append(self._event("threat", tr, f"{GROUP_LABEL.get(tr.kind, 'Група')} {ids[0]}…{ids[-1]} ({len(ids)} од.) "
+                                                         f"{'летить' if tr.layer == 'air' else 'іде'} на порт: "
                                                          f"зближення {fmt_km(a['cpa_km'])} км через {max(0, round(a['tcpa_min']))} хв"))
             elif "cpa_span_km" in a:
                 lo, hi = a["tcpa_span_min"]
                 out.append(self._event("threat", tr, f"{describe(tr)} на пеленгу {round_bearing(tr.bearing)}°: зближення з портом "
                                                      f"до {fmt_km(a['cpa_span_km'][1])} км через {max(0, round(lo))}–{max(0, round(hi))} хв"))
             else:
-                out.append(self._event("threat", tr, f"{describe(tr)} іде на порт: зближення {fmt_km(a['cpa_km'])} км "
+                verb = "летить" if tr.layer == "air" else "іде"
+                out.append(self._event("threat", tr, f"{describe(tr)} {verb} на порт: зближення {fmt_km(a['cpa_km'])} км "
                                                      f"через {max(0, round(a['tcpa_min']))} хв"))
         return out
 
@@ -295,9 +330,21 @@ class SeaSimulator:
                 if uid in self.tracks:
                     u = self.tracks[uid]
                     u.behavior = Goto(geo.PORT_GATE, arrive_km=0.5)
-                    u.kn = 3.0
+                    u.kn = u.base_kn = 3.0
                     u.arrived = False
         return out
+
+    def _engage_step(self, dt: float) -> None:
+        """Свої бойові одиниці вражають ворожі цілі в радіусі дії; уражена ціль зникає з карти (подія — при видаленні)."""
+        shooters = [(tr, WEAPONS[tr.kind]) for tr in self.tracks.values() if tr.aff == "friend" and tr.kind in WEAPONS]
+        for tr in self.tracks.values():
+            if tr.aff != "hostile" or tr.remove_reason:
+                continue
+            for shooter, (layers, reach_km, p_per_s) in shooters:
+                if tr.layer in layers and geo.dist(tr.pos, shooter.pos) <= reach_km and self.rng.random() < p_per_s * dt:
+                    tr.remove_reason = "destroyed"
+                    tr.destroyed_by = shooter.id
+                    break
 
     def _ais_step(self, dt: float) -> list[Message]:
         self._ais_timer -= dt
@@ -330,9 +377,11 @@ class SeaSimulator:
             for tr in list(self.tracks.values()):
                 tr.behavior.step(tr, dt, self.rng)
                 if not tr.remove_reason:
+                    tr.steer(dt, self.rng)
                     tr.move(dt)
                     if tr.range_km > geo.AREA_RADIUS_KM:
                         tr.remove_reason = "left"
+            self._engage_step(dt)
             events.extend(self._surveys_step())
             events.extend(self._ais_step(dt))
             for tr in list(self.tracks.values()):

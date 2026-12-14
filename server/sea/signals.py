@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import math
 
-# Доплерівська спектрограма надводної цілі: стовпчик = 0,1 с, швидкість відносно корпусу.
+# Доплерівська спектрограма надводної, повітряної чи наземної цілі: стовпчик = 0,1 с,
+# швидкість відносно корпусу (мікродоплер: лопаті, гвинти, колеса).
 DOPPLER_VMAX = 40.0  # м/с
 DOPPLER_BINS = 40  # від +VMAX (індекс 0) до −VMAX (останній)
 DOPPLER_COL_S = 0.1
@@ -31,6 +32,8 @@ DOPPLER_SIGNATURE = {
     "boat": "boat", "patrol": "boat", "fishing": "boat",
     "usv": "usv",
     "small": "clutter",
+    "fighter": "jet", "helicopter": "heli", "uav": "prop", "uav_recon": "prop",
+    "sam": "wheels", "truck": "wheels", "apc": "wheels", "car": "wheels",
 }
 # Яку сигнатуру LOFAR має підводний контакт (і надводні судна як джерела шуму).
 LOFAR_SIGNATURE = {
@@ -79,6 +82,24 @@ def doppler_column(kind: str, t: int, seed: int = 0) -> list[float]:
             c = w + 3 * math.sin(t / 3)
             ph = t % 5
             i = _g(v, c, 1.4) + 0.25 * _g(v, c, 4) + (0.9 if ph == 0 else 0.35 if ph == 1 else 0) * (0.55 + 0.45 * _g(v, c, 30))
+        elif sig == "jet":
+            # корпус і симетричні лінії від лопаток компресора (JEM)
+            c = 0.5 * w
+            i = _g(v, c, 0.8) + 0.35 * _g(v, c + 12, 1.0) + 0.35 * _g(v, c - 12, 1.0)
+        elif sig == "heli":
+            # корпус + широкосмугові спалахи від лопатей несного гвинта (кожні 0,4 с)
+            c = w + 1.5 * math.sin(t / 6)
+            i = _g(v, c, 1.5) + 0.3 * _g(v, c, 5) + (0.75 if t % 4 == 0 else 0.0)
+        elif sig == "prop":
+            # корпус + бічні смуги від гвинта, що «дихають»
+            c = w + 2 * math.sin(t / 4)
+            d = 8 + 2 * math.sin(t / 2)
+            i = _g(v, c, 1.2) + 0.4 * _g(v, c + d, 1.2) + 0.4 * _g(v, c - d, 1.2)
+        elif sig == "wheels":
+            # корпус + коливання від коліс і гусениць
+            c = 0.5 * w + math.sin(t / 9)
+            d = 6 * math.sin(t / 2)
+            i = _g(v, c, 1.3) + 0.35 * _g(v, c + d, 2) + 0.35 * _g(v, c - d, 2)
         else:  # клатер: стабільної лінії немає, відмітка зникає й зʼявляється
             on = 1.0 if _noise(t + seed * 1000.0, -1, 0) > 0.4 else 0.25
             i = on * 0.6 * _g(v, 6 * math.sin(t / 4) + 4 * (_noise(t, -2, 0) - 0.5), 3) + 0.3 * _g(v, 0, 8)

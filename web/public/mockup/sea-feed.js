@@ -12,10 +12,10 @@
       this.frameHistory = [];
       this.signal = [];
       this.charts = new Map();
-      this.status = 'Підключення до симулятора…';
+      this.status = 'Підключення…';
       this.paused = false;
       this.ready = false;
-      const url = new URL('/ws/sea?seed=7&speed=10', location.href);
+      const url = new URL('/ws/sea?speed=10', location.href);
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
       this.socket = new WebSocket(url);
       this.socket.addEventListener('message', ({ data }) => {
@@ -55,7 +55,6 @@
               track,
               from: previous ? this.position(previous, now) : track,
               started: now,
-              received: now,
               history: previous ? [previous.track, ...previous.history].slice(0, 10) : [],
             });
           }
@@ -64,15 +63,13 @@
           this.frameHistory = [...this.frameHistory, {
             time: Date.parse(message.t),
             count: this.tracks.size,
-            interval: this.lastReceived === undefined || snapshot ? null : (now - this.lastReceived) / 1000,
           }].slice(-120);
-          this.lastReceived = now;
           this.surfaceHistory = [...(snapshot ? [] : this.surfaceHistory), [...this.tracks.values()]
             .map(({ track }) => track)
-            .filter((track) => track.layer === 'surface')
+            .filter((track) => track.layer !== 'subsurface')  // усе, що бачить РЛС
             .map(({ bearing_deg, aff }) => ({ bearing_deg, aff }))].slice(-120);
           this.ready = true;
-          this.status = 'Серверний симулятор';
+          this.status = '';  // на звʼязку: кнопка показує лише час
           break;
         }
         case 'event': {
@@ -89,7 +86,6 @@
           if (!message.paused && this.paused && this.pausedAt !== undefined) {
             for (const sample of this.tracks.values()) sample.started += now - this.pausedAt;
             this.pausedAt = undefined;
-            this.lastReceived = undefined;
           }
           this.paused = message.paused;
           break;
@@ -128,7 +124,9 @@
           id: track.id,
           aff: track.aff,
           type: track.kind_label,
-          fr: track.layer === 'subsurface' ? 'sub' : 'surface',
+          kind: track.kind,
+          fr: { subsurface: 'sub', air: 'air', ground: 'ground' }[track.layer] ?? 'surface',
+          alt: track.alt_m,
           az: position.bearing_deg,
           km: position.range_km,
           hdg: track.hdg_deg,
@@ -167,13 +165,6 @@
     }
 
     chart(tab) {
-      if (tab === 'freshness') {
-        const second = Math.floor(performance.now() / 1000);
-        if (this.freshnessSecond !== second) {
-          this.charts.delete(tab);
-          this.freshnessSecond = second;
-        }
-      }
       if (!this.charts.has(tab)) this.charts.set(tab, window.renderSeaChart(this, tab));
       return this.charts.get(tab);
     }

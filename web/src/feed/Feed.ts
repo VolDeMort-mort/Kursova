@@ -2,7 +2,7 @@ import type { ServerMessage } from '../types';
 
 export type MessageHandler = (msg: ServerMessage) => void;
 
-/** Джерело повідомлень сервера. Реалізації: FileFeed (mock-файл), WebSocketFeed (сервер). */
+/** Джерело повідомлень сервера. Реалізація: WebSocketFeed (Python-сервер). */
 export interface Feed {
   start(): void;
   pause(): void;
