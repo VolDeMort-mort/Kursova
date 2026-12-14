@@ -1,6 +1,16 @@
 (() => {
   const width = 320;
   const height = 250;
+  const sectorOf = (angle) => Math.floor(((angle + 11.25) % 360 + 360) % 360 / 22.5);
+  window.seaSector = {
+    index: sectorOf,
+    atPoint(x, y) {
+      const dx = x * width - 160;
+      const dy = 108 - y * height;
+      const radius = Math.hypot(dx, dy);
+      return radius > 4 && radius <= 76 ? sectorOf(Math.atan2(dx, dy) * 180 / Math.PI) : null;
+    },
+  };
   const colors = { friend: '#4a93b2', hostile: '#c74848', neutral: '#80ad87', unknown: '#dbad12' };
   const groups = [['friend', 'Свої'], ['hostile', 'Противник'], ['neutral', 'Нейтральні'], ['unknown', 'Невідомі']];
   const rect = (x, y, w, h, fill) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
@@ -16,9 +26,27 @@
     const x = [9, 60, 140, 230][index];
     return point(x + 4, 235, colors[key]) + label(x + 12, 239, name);
   }).join('');
-  const wrap = (body) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" font-family="system-ui">${rect(0, 0, width, height, '#fff')}${body}</svg>`,
-  );
+  const inspections = new Map();
+  const pair = (xName, x, yName, y) => `${xName}: ${tick(x)} · ${yName}: ${tick(y)}`;
+  function wrap(body, inspect) {
+    const image = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" font-family="system-ui">${rect(0, 0, width, height, '#fff')}${body}</svg>`,
+    );
+    if (inspect) {
+      inspections.set(image, inspect);
+      if (inspections.size > 16) inspections.delete(inspections.keys().next().value);
+    }
+    return image;
+  }
+  window.inspectSeaChart = (event) => {
+    const image = event.currentTarget;
+    const inspect = inspections.get(image.getAttribute('src'));
+    const rect = image.getBoundingClientRect();
+    if (!inspect || !rect.width || !rect.height) return '';
+    return inspect((event.clientX - rect.left) / rect.width * width,
+      (event.clientY - rect.top) / rect.height * height) ?? '';
+  };
+  window.canInspectSeaChart = (image) => inspections.has(image);
   const empty = wrap('<rect x="14" y="14" width="292" height="222" rx="10" fill="#f4f8fa" stroke="#dbe5eb" stroke-dasharray="4 4"/>'
     + label(160, 127, 'Для цієї діаграми ще немає даних', 'middle', true));
 
@@ -31,7 +59,7 @@
     return `rgb(${rgb.join(',')})`;
   };
 
-  function heatmap(rows, columns, xLabel, yLabel, xTicks = [], yTicks = []) {
+  function heatmap(rows, columns, xLabel, yLabel, xTicks = [], yTicks = [], describe) {
     if (!rows.length || !columns) return empty;
     const cellWidth = 262 / columns;
     const cellHeight = 148 / rows.length;
@@ -48,10 +76,17 @@
         + Array.from({ length: 36 }, (_, i) => rect(124 + i * 3, 224, 3.2, 9, ramp(i / 35))).join('')
         + label(240, 232, '0 → 1');
     return wrap(cells + xScale + yScale + label(174, 202, xLabel, 'middle', true)
-      + label(4, 13, yLabel, 'start', true) + key);
+      + label(4, 13, yLabel, 'start', true) + key, (x, y) => {
+      const col = Math.floor((x - 43) / cellWidth);
+      const row = Math.floor((y - 20) / cellHeight);
+      if (col < 0 || col >= columns || row < 0 || row >= rows.length) return;
+      const value = rows[row][col];
+      if (!Number.isFinite(value)) return;
+      return `${describe?.(row, col) ?? ''}Інтенсивність: ${value.toFixed(2).replace('.', ',')}`;
+    });
   }
 
-  function polar(tracks, angleKey, plotRange) {
+  function polar(tracks, angleKey, plotRange, activeSector) {
     if (!tracks.length) return empty;
     const circle = (r) => `<circle cx="160" cy="108" r="${r}" fill="none" stroke="#bbc8bd" stroke-dasharray="2 2"/>`;
     const polarPoint = (r, angle) => [160 + r * Math.sin(angle), 108 - r * Math.cos(angle)].join(' ');
@@ -75,7 +110,7 @@
     } else {
       const bins = Array.from({ length: 16 }, () => ({}));
       for (const track of tracks) {
-        const bin = bins[Math.floor(((track[angleKey] + 11.25) % 360) / 22.5)];
+        const bin = bins[sectorOf(track[angleKey])];
         bin[track.aff] = (bin[track.aff] ?? 0) + 1;
       }
       const max = Math.max(1, ...bins.map((bin) => Object.values(bin).reduce((sum, count) => sum + count, 0)));
@@ -93,6 +128,11 @@
           return bar;
         }).join('');
       }).join('') + label(160, 216, `Максимум у секторі · ${max}`, 'middle');
+    }
+    if (Number.isInteger(activeSector)) {
+      const start = activeSector * Math.PI / 8 - Math.PI / 16;
+      const end = start + Math.PI / 8;
+      content += `<path d="M160 108 L${polarPoint(75, start)} A75 75 0 0 1 ${polarPoint(75, end)} Z" fill="#246e99" fill-opacity=".10" stroke="#246e99" stroke-width="2"/>`;
     }
     return wrap(content + legend());
   }
@@ -133,7 +173,24 @@
     return wrap(rect(43, 26, 254, 152, '#f4f8fa') + grid
       + ranges.map(([x, y, w, h, color]) => `<rect x="${xAt(x)}" y="${Math.min(yAt(y), yAt(y + h))}" width="${Math.max(2, xAt(x + w) - xAt(x))}" height="${Math.max(2, Math.abs(yAt(y + h) - yAt(y)))}" fill="${color}" fill-opacity="0.12" stroke="${color}" stroke-dasharray="4 2"/>`).join('')
       + values.map(([x, y, color]) => point(xAt(x), yAt(y), color)).join('')
-      + label(170, 211, xLabel, 'middle', true) + label(10, 15, yLabel, 'start', true) + legend());
+      + label(170, 211, xLabel, 'middle', true) + label(10, 15, yLabel, 'start', true) + legend(), (x, y) => {
+      let closest;
+      let distance = 11;
+      for (const [px, py, , id] of values) {
+        const d = Math.hypot(x - xAt(px), y - yAt(py));
+        if (d < distance) {
+          distance = d;
+          closest = (id ? `${id} · ` : '') + pair(xLabel, px, yLabel, py);
+        }
+      }
+      if (closest) return closest;
+      for (const [rx, ry, w, h] of ranges) {
+        if (x >= xAt(rx) && x <= xAt(rx + w)
+          && y >= Math.min(yAt(ry), yAt(ry + h)) && y <= Math.max(yAt(ry), yAt(ry + h))) {
+          return `${xLabel}: ${tick(rx)}–${tick(rx + w)} · ${yLabel}: ${tick(ry)}–${tick(ry + h)}`;
+        }
+      }
+    });
   }
 
   window.seaEmptyChart = empty;
@@ -159,7 +216,12 @@
       ? point(xAt(points[0][0]), yAt(points[0][1]), color)
       : `<polyline points="${dots.join(' ')}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>`;
     return wrap(rect(45, 28, 252, 158, depth ? '#e7f3f6' : '#f4f8fa') + grid + area + trace
-      + label(45, 16, yTitle, 'start', true) + label(171, 226, xTitle, 'middle', true));
+      + label(45, 16, yTitle, 'start', true) + label(171, 226, xTitle, 'middle', true), (x, y) => {
+      if (x < 45 || x > 297 || y < 28 || y > 186) return;
+      const nearest = points.reduce((best, point) =>
+        Math.abs(xAt(point[0]) - x) < Math.abs(xAt(best[0]) - x) ? point : best);
+      return pair(xTitle, nearest[0], yTitle, nearest[1]);
+    });
   }
 
   function bars(entries) {
@@ -174,7 +236,11 @@
         + rect(151, y, 126, 12, '#e8f0f2')
         + rect(151, y, width, 12, '#43938e')
         + label(298, y + 10, count, 'end', true);
-    }).join(''));
+    }).join(''), (x, y) => {
+      if (x < 8 || x > 300 || y < 17) return;
+      const item = top[Math.floor((y - 17) / 27)];
+      if (item && (y - 17) % 27 <= 14) return `${item[0]}: ${item[1]}`;
+    });
   }
 
   function dashboardChart(feed, tab, tracks) {
@@ -205,14 +271,14 @@
     }
   }
 
-  window.renderSeaChart = (feed, tab) => {
+  window.renderSeaChart = (feed, tab, { activeSector, showNeutral = true } = {}) => {
     const tracks = [...feed.tracks.values()].map(({ track }) => track);
     // Діаграми РЛС: надводні, повітряні й наземні цілі (усе, крім підводних контактів ГАС).
     const surface = tracks.filter((track) => track.layer !== 'subsurface');
     const sub = tracks.filter((track) => track.layer === 'subsurface');
     const dashboard = dashboardChart(feed, tab, tracks);
     if (dashboard) return dashboard;
-    if (tab === 'seaThreat') return polar(surface, 'bearing_deg', false);
+    if (tab === 'seaThreat') return polar(surface.filter((track) => showNeutral || track.aff !== 'neutral'), 'bearing_deg', false, activeSector);
     if (tab === 'seaCourse') return polar(surface, 'hdg_deg', false);
     if (tab === 'seaPpi') return polar(surface, 'bearing_deg', true);
     if (tab === 'seaWaterfall') return surfaceWaterfall(feed.surfaceHistory);
@@ -220,31 +286,34 @@
       const config = feed.settings?.btr;
       const ticks = config ? [0, 0.25, 0.5, 0.75, 1].map((fraction) =>
         `${tick(config.az0_deg + fraction * config.bins * config.step_deg)}°`) : [];
-      return heatmap(feed.btr, config?.bins, 'Пеленг', 'Час ↓', ticks);
+      return heatmap(feed.btr, config?.bins, 'Пеленг', 'Час ↓', ticks, [], (row, col) =>
+        `Пеленг: ${tick(config.az0_deg + (col + 0.5) * config.step_deg)}° · ${tick((feed.btr.length - row - 1) * config.row_s)} с тому · `);
     }
     if (tab === 'signal') {
       if (feed.signalType !== 'doppler') {
         const config = feed.settings?.lofar;
         const ticks = config ? [0, 0.25, 0.5, 0.75, 1].map((fraction) => tick(fraction * config.fmax_hz)) : [];
-        return heatmap(feed.signal, config?.bins, 'Частота, Гц', 'Час ↓', ticks);
+        return heatmap(feed.signal, config?.bins, 'Частота, Гц', 'Час ↓', ticks, [], (row, col) =>
+          `${tick((col + 0.5) * config.fmax_hz / config.bins)} Гц · ${tick((feed.signal.length - row - 1) * config.row_s)} с тому · `);
       }
       const rows = (feed.signal[0] ?? []).map((_, index) => feed.signal.map((column) => column[index]));
       const vmax = feed.settings?.doppler?.vmax_ms;
       const duration = feed.signal.length * (feed.settings?.doppler?.col_s ?? 0);
       return heatmap(rows, feed.signal.length, 'Час, с', 'м/с',
-        [tick(-duration), tick(-duration / 2), '0'], vmax ? ['+' + tick(vmax), '0', tick(-vmax)] : []);
+        [tick(-duration), tick(-duration / 2), '0'], vmax ? ['+' + tick(vmax), '0', tick(-vmax)] : [], (row, col) =>
+          `${tick(duration * (1 - (col + 0.5) / feed.signal.length))} с тому · ${tick((vmax ?? 0) * (1 - 2 * (row + 0.5) / rows.length))} м/с · `);
     }
     if (tab === 'subDepth') {
       const selected = sub.find(({ id }) => id === feed.selectedId);
       if (!selected?.depth_m) return empty;
       const [low, high] = selected.depth_m;
       const [near, far] = selected.range_span_km ?? [selected.range_km, selected.range_km];
-      return scatter([[selected.range_km, (low + high) / 2, colors[selected.aff]]],
+      return scatter([[selected.range_km, (low + high) / 2, colors[selected.aff], selected.id]],
         'Дальність, км', 'Глибина, м', [[near, low, far - near, high - low, colors[selected.aff]]], true);
     }
     const candidates = tab === 'subCpa' ? sub : surface;
     const values = candidates.filter(({ analysis }) => analysis?.tcpa_min > 0);
-    return scatter(values.map(({ analysis, aff }) => [analysis.tcpa_min, analysis.cpa_km, colors[aff]]),
+    return scatter(values.map(({ analysis, aff, id }) => [analysis.tcpa_min, analysis.cpa_km, colors[aff], id]),
       'Час до зближення, хв', 'Дальність, км');
   };
 })();

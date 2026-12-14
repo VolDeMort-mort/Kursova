@@ -18,6 +18,17 @@
 <style>
 body{margin:0}
 .server-chart { display:block; width:100%; height:auto; }
+.chart-inspect { cursor:crosshair; }
+.chart-value {
+  margin:6px 0 0; padding:7px 8px; border-radius:5px;
+  background:#eef5f9; color:#203c50; font-size:12px; overflow-wrap:anywhere;
+}
+.chart-value:empty { display:none; }
+.sector-chart { cursor: crosshair; }
+.sector-controls { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:7px; font-size:12px; }
+.sector-controls select { max-width:100%; padding:4px; font:inherit; }
+.sector-highlight { position:absolute; pointer-events:none; width:39px; height:39px; transform:translate(-50%,-50%); box-sizing:border-box; border:2px solid #54c4f1; border-radius:50%; box-shadow:0 0 0 2px #102735; }
+.sector-member { color:#12618d !important; font-weight:700 !important; }
 .server-chart-card {
   margin: 0;
   padding: 9px;
@@ -68,7 +79,33 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
 }
 .demo-analytics svg,
 .demo-object-card svg { max-width: 100%; }
-.demo-object-card { max-width: calc(100% - 24px); max-height: 62%; overflow: auto !important; }
+.demo-object-card {
+  position: absolute; left: 12px; bottom: 12px;
+  width: min(360px, var(--card-space, calc(100% - 24px)));
+  max-height: 62%; overflow: auto;
+  border-radius: 8px; background: #fff; cursor: default;
+  box-shadow: 0 6px 24px rgba(28,35,40,0.16);
+}
+.demo-object-card.expanded {
+  max-height: calc(100% - 24px);
+}
+.demo-card-body {
+  box-sizing: border-box; min-width: 0; display: flex; flex-direction: column;
+  gap: 9px; padding: 0 16px 12px;
+}
+.demo-card-head {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; align-items: center; gap: 8px;
+  padding: 12px 0 7px; background: #fff;
+}
+.demo-card-head button {
+  flex: none; width: 32px; height: 32px; padding: 0;
+  display: grid; place-items: center;
+  color: #3d464d; background: transparent; border: 0; border-radius: 6px;
+  cursor: pointer;
+}
+.demo-card-head button:hover { background: #edf3f6; }
+.demo-card-facts dd { overflow-wrap: anywhere; }
 
 @media (min-width: 761px) {
   .demo-analytics {
@@ -78,6 +115,7 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
   }
   /* елементи карти, які не мають ховатися під панеллю */
   .analytics-open .map-ctrl { right: calc(var(--aw) + 12px) !important; }
+  .analytics-open .demo-object-card { --card-space: calc(100% - var(--aw) - 24px); }
   .analytics-open .demo-alert {
     left: calc((100% - var(--aw)) / 2) !important;
     width: min(640px, calc(100% - var(--aw) - 24px)) !important;
@@ -175,7 +213,7 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
 
   <div class="{{workspaceClass}}">
 
-    <main class="demo-map" aria-label="Карта морської обстановки, Одеса. Перетягуйте мишею, щоб зсунути, колесо — масштаб" onPointerDown="{{onDown}}" onPointerMove="{{onMove}}" onPointerUp="{{onUp}}" onPointerCancel="{{onUp}}" onWheel="{{onWheel}}" style="position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; background: #D9E8F0; cursor: grab; touch-action: none; user-select: none">
+    <main class="demo-map" aria-label="Карта морської обстановки, Одеса. Перетягуйте мишею, щоб зсунути, колесо — масштаб" onPointerDown="{{onDown}}" onPointerMove="{{onMove}}" onPointerUp="{{onUp}}" onPointerCancel="{{onUp}}" style="position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; background: #D9E8F0; cursor: grab; touch-action: none; user-select: none">
       <div ref="{{setLayer}}" style="position: absolute; inset: 0">
       <div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none">
         <sc-for list="{{tiles}}" as="tile" hint-placeholder-count="0">
@@ -217,6 +255,7 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
       </sc-if>
 
       <sc-for list="{{objects}}" as="o" hint-placeholder-count="21">
+        <sc-if value="{{o.sectorMatch}}"><span aria-hidden="true" class="sector-highlight" style="{{o.sectorPosition}}"></span></sc-if>
         <sc-for list="{{o.trail}}" as="dot">
           <span aria-hidden="true" style="{{dot.style}}"></span>
         </sc-for>
@@ -251,7 +290,7 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
         <sc-if value="{{group.open}}">
           <div class="demo-cluster-list" data-nodrag="1" role="group" aria-label="Обʼєкти в групі" style="{{group.listPosition}}">
             <sc-for list="{{group.members}}" as="member">
-              <button type="button" onClick="{{member.pick}}">{{member.name}}</button>
+              <button type="button" class="{{member.cssClass}}" onClick="{{member.pick}}">{{member.name}}</button>
             </sc-for>
           </div>
         </sc-if>
@@ -397,21 +436,24 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
       </sc-if>
 
       <sc-if value="{{cardOn}}" hint-placeholder-val="{{ true }}">
-        <div class="demo-object-card" data-nodrag="1" style="position: absolute; left: 12px; bottom: 12px; border-radius: 8px; box-shadow: 0 6px 24px rgba(28,35,40,0.16); cursor: default">
+        <div class="{{cardClass}}" data-nodrag="1" role="region" aria-label="Картка об’єкта">
 
           <sc-if value="{{isGenCard}}" hint-placeholder-val="{{ false }}">
-            <div style="width: 360px; box-sizing: border-box; display: flex; flex-direction: column; gap: 9px; padding: 12px 16px; background: #FFFFFF">
-              <div style="display: flex; align-items: center; gap: 10px">
+            <div class="demo-card-body">
+              <div class="demo-card-head">
                 <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" style="flex: none"><path d="{{gen.fillD}}" fill="{{gen.fill}}" opacity="{{gen.opacity}}"></path><path d="{{gen.strokeD}}" fill="none" stroke="#1C2328" stroke-width="1.5" stroke-linejoin="round"></path><path d="{{gen.glyphF}}" fill="#0B1A24"></path><path d="{{gen.glyphS}}" fill="none" stroke="#0B1A24" stroke-width="1.2" stroke-linecap="round"></path></svg>
                 <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column">
                   <strong style="font: 600 15px 'IBM Plex Mono', monospace">{{gen.title}}</strong>
                   <span style="font-size: 12px; color: #3D464D">{{gen.sub}}</span>
                 </div>
-                <button type="button" aria-label="Закрити картку" onClick="{{closeCard}}" style="display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; color: #3D464D; background: transparent; border: 0; border-radius: 6px">
+                <button type="button" aria-label="{{resizeCardLabel}}" title="{{resizeCardLabel}}" aria-pressed="{{cardExpanded}}" onClick="{{toggleCardSize}}">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{resizeCardIcon}}"></path></svg>
+                </button>
+                <button type="button" aria-label="Закрити картку" onClick="{{closeCard}}">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
                 </button>
               </div>
-              <dl style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px">
+              <dl class="demo-card-facts" style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px">
                 <sc-for list="{{gen.facts}}" as="f" hint-placeholder-count="4">
                   <div style="{{f.boxStyle}}">
                     <dt style="font-size: 11px; color: #5B646B">{{f.label}}</dt>
@@ -421,12 +463,14 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
               </dl>
               <figure class="server-chart-card">
                 <figcaption>Спектрограма</figcaption>
-                <img class="server-chart" src="{{signalChart}}" alt="Інтенсивність сигналу вибраного об’єкта">
+                <img class="server-chart chart-inspect" src="{{signalChart}}" alt="Інтенсивність сигналу вибраного об’єкта" onClick="{{inspectSignal}}">
+                <p class="chart-value" aria-live="polite">{{signalValue}}</p>
               </figure>
               <sc-if value="{{hasDepthChart}}" hint-placeholder-val="{{ false }}">
                 <figure class="server-chart-card">
                   <figcaption>Розріз контакту</figcaption>
-                  <img class="server-chart" src="{{depthChart}}" alt="Глибина й дальність вибраного підводного контакту">
+                  <img class="server-chart chart-inspect" src="{{depthChart}}" alt="Глибина й дальність вибраного підводного контакту" onClick="{{inspectDepth}}">
+                  <p class="chart-value" aria-live="polite">{{depthValue}}</p>
                 </figure>
               </sc-if>
             </div>
@@ -465,7 +509,17 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
 
         <figure class="server-chart-card">
           <figcaption>{{analyticsTitle}}</figcaption>
-          <img class="server-chart" src="{{analyticsChart}}" alt="{{analyticsTitle}}">
+          <img class="{{analyticsChartClass}}" src="{{analyticsChart}}" alt="{{analyticsTitle}}" onClick="{{clickSector}}">
+          <p class="chart-value" aria-live="polite">{{analyticsValue}}</p>
+          <sc-if value="{{sectorControls}}">
+            <div class="sector-controls">
+              <label>Сектор <select value="{{sectorValue}}" onChange="{{changeSector}}">
+                <option value="">Без підсвічування</option>
+                <sc-for list="{{sectorOptions}}" as="option"><option value="{{option.id}}">{{option.name}}</option></sc-for>
+              </select></label>
+              <span aria-live="polite">{{sectorSummary}}</span>
+            </div>
+          </sc-if>
         </figure>
         <sc-if value="{{showEnvironmentNote}}">
           <p class="analytics-source">Синтетичний сценарій. Глибини та погодні ряди наведено для демонстрації діаграм.</p>
@@ -542,6 +596,16 @@ class Component extends DCLogic {
   componentWillUnmount() {
     clearInterval(this.clock);
     this.seaFeed?.close();
+    this.wheelSurface?.removeEventListener('wheel', this.wheelListener);
+  }
+  attachMapLayer(layer) {
+    this.layer = layer;
+    const surface = layer?.parentElement;
+    if (!surface || surface === this.wheelSurface) return;
+    this.wheelListener ??= (event) => this.handleMapWheel(event);
+    this.wheelSurface?.removeEventListener('wheel', this.wheelListener);
+    this.wheelSurface = surface;
+    surface.addEventListener('wheel', this.wheelListener, { passive: false });
   }
   // Після перетягування новий центр уже намальовано: прибираємо тимчасовий зсув шару.
   componentDidUpdate() {
@@ -865,6 +929,11 @@ class Component extends DCLogic {
       .map((p) => `linear-gradient(#0E3A63,#0E3A63) ${p}/12px 2px no-repeat,linear-gradient(#0E3A63,#0E3A63) ${p}/2px 12px no-repeat`)
       .join(',');
 
+    const activeSector = analyticsOpen && st.analyticsSection !== 'environment' &&
+      st.analyticsSection !== 'diagnostics' && st.analyticsSection !== 'signals' &&
+      st.analyticsTabs?.overview === 'seaThreat' ? st.sectorIndex : null;
+    const sectorMatch = (object) => Number.isInteger(activeSector) && object.fr !== 'sub'
+      && window.seaSector.index(object.bearing) === activeSector;
     const visible = { hostile: 0, unknown: 0 };
     const groups = [];
     for (const object of shown) {
@@ -881,17 +950,21 @@ class Component extends DCLogic {
       const y = members.reduce((sum, member) => sum + member.y, 0) / members.length;
       const id = members[0].object.id;
       const open = members.some(({ object }) => object.id === st.openGroup);
+      const allStale = members.every(({ object }) => object.stale);
+      const activeOpacity = Math.max(...members.map(({ object }) => object.freshnessOpacity ?? 1));
       const [, sy] = scr(x, y);
       return {
         count: members.length,
-        label: `Показати обʼєкти в групі, кількість: ${members.length}`,
+        label: `Показати обʼєкти в групі, кількість: ${members.length}${allStale ? ', останні відомі позиції' : ''}`,
         expanded: String(open),
-        position: at(x, y),
+        position: at(x, y) + `opacity:${activeOpacity};` + (members.some(({ object }) => sectorMatch(object))
+          ? 'border-color:#54c4f1;box-shadow:0 0 0 2px #102735;' : ''),
         listPosition: at(x, y) + (sy < 0 ? 'transform:translate(-50%,21px);' : 'transform:translate(-50%,calc(-100% - 21px));'),
         open,
         toggle: () => set({ openGroup: open ? null : id }),
         members: members.map(({ object }) => ({
-          name: `${object.id} · ${object.type}`,
+          name: `${object.id} · ${object.type}${object.stale ? ` · без оновлень ${Math.floor(object.updateAge)} с` : ''}`,
+          cssClass: sectorMatch(object) ? 'sector-member' : '',
           pick: () => focusOn(object.id),
         })),
       };
@@ -902,8 +975,8 @@ class Component extends DCLogic {
       const [sx, sy] = scr(x, y);
       const pos = at(x, y);
       const vlen = o.fr === 'sub' ? o.kn * 4 : Math.max(10, Math.min(60, o.kn * 1.6));
-      const isNew = o.mark === 'new';
-      const label = o.label || '';
+      const isNew = o.mark === 'new' && !o.stale;
+      const label = (o.label || '') + (o.stale ? ` · без оновлень ${Math.floor(o.updateAge)} с` : '');
       const labelVisible = !!label && (lay.labels || o.aff === 'hostile' || isNew || o.id === selected);
       const trail = [];
       const trailDot = (tx, ty, i) => ({
@@ -916,22 +989,24 @@ class Component extends DCLogic {
         });
       }
       const r = {
+        sectorMatch: sectorMatch(o),
+        sectorPosition: pos,
         trail,
         ...mapSymbolOf(o),
-        symbolStyle: pos + (satellite ? `transform:translate(-50%,-50%) scale(${SAT_SCALE});filter:drop-shadow(0 1px 2px rgba(0,0,0,0.6));` : 'transform:translate(-50%,-50%);') + 'overflow:visible;',
-        hasVector: lay.vectors && o.kn > 0,
+        symbolStyle: pos + (satellite ? `transform:translate(-50%,-50%) scale(${SAT_SCALE});filter:drop-shadow(0 1px 2px rgba(0,0,0,0.6));` : 'transform:translate(-50%,-50%);') + `overflow:visible;opacity:${o.freshnessOpacity ?? 1};`,
+        hasVector: lay.vectors && o.kn > 0 && !o.stale,
         vectorStyle: pos + `width:${vlen}px;height:0;border-top:${satellite ? 2 : 1.5}px ${o.fr === 'sub' ? 'dashed' : 'solid'} ${INK[o.aff]};transform-origin:0 0;transform:rotate(${o.hdg - 90}deg);` + (satellite ? 'filter:drop-shadow(0 0 1px rgba(0,0,0,0.9));' : ''),
-        ringed: !!o.analysis?.in_restricted_zone,
+        ringed: !o.stale && !!o.analysis?.in_restricted_zone,
         ringStyle: pos + 'width:36px;height:36px;transform:translate(-50%,-50%);box-sizing:border-box;border:2px solid #D64545;border-radius:50%;',
         isNew,
         newRingStyle: pos + 'width:38px;height:38px;transform:translate(-50%,-50%);box-sizing:border-box;border:2.5px solid #C27A00;border-radius:50%;',
         badgeStyle: `position:absolute;left:calc(50% + ${(sx + 8).toFixed(1)}px);top:calc(50% + ${(sy - 20).toFixed(1)}px);padding:0 3px;font:700 10px/14px 'IBM Plex Mono',monospace;color:#FFFFFF;background:#C27A00;border-radius:2px;`,
         focused: o.id === selected,
         focusStyle: pos + `width:52px;height:52px;transform:translate(-50%,-50%);background:${corners};`,
-        hasLabel: labelVisible,
+        hasLabel: labelVisible || !!o.stale,
         label,
         labelStyle: `position:absolute;${o.mark === 'above' ? `left:calc(50% + ${(sx - 40).toFixed(1)}px);top:calc(50% + ${(sy - 26).toFixed(1)}px);` : `left:calc(50% + ${(sx + 17).toFixed(1)}px);top:calc(50% + ${sy.toFixed(1)}px);transform:translateY(-50%);`}font:500 11px 'IBM Plex Mono',ui-monospace,monospace;color:${TEXT[o.aff]};background:rgba(255,255,255,0.92);border:1px solid rgba(28,35,40,0.35);padding:1px 4px;white-space:nowrap;`,
-        aria: `${o.id}, ${o.type}, ${AFF_LABEL[o.aff]}. Показати картку`,
+        aria: `${o.id}, ${o.type}, ${AFF_LABEL[o.aff]}${o.stale ? ', остання відома позиція' : ''}. Показати картку`,
         pick: () => { feed?.select(o.id); set({ selected: o.id, cardOpen: true, panel: null }); },
         hitStyle: pos + 'width:30px;height:30px;transform:translate(-50%,-50%);padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;',
         passive: !!o.span,
@@ -960,6 +1035,10 @@ class Component extends DCLogic {
       const warn = 'display:flex;flex-direction:column;gap:1px;padding:5px 8px;border-radius:6px;border:1px solid #E8B4B4;background:#FDF1F0;';
       const ok = 'display:flex;flex-direction:column;gap:1px;padding:5px 8px;border-radius:6px;border:1px solid #D6DAD2;background:#FFFFFF;';
       const facts = [
+        ['Дані треку', sel.stale
+          ? `Остання відома позиція · без оновлень ${Math.floor(sel.updateAge)} с`
+          : 'Актуальні', !!sel.stale],
+        ['Час останньої позиції', sel.lastUpdate ?? '—', false],
         ['Положення', `${fmt(sel.km.toFixed(1))} км · аз. ${Math.round(sel.az)}°`, false],
         ['Рух', sel.kn ? `курс ${sel.hdg}° · ${sel.kn} вуз.` : 'нерухома', false],
         sel.fr === 'sub' ? ['Глибина', sel.depth, false]
@@ -1146,14 +1225,26 @@ class Component extends DCLogic {
       this.dragReset = true;
       set({ center: [cx - d.dx / K, cy + d.dy / K] });
     };
-    const onWheel = (e) => {
+    this.handleMapWheel = (e) => {
       if (e.target.closest && e.target.closest('section, aside, [data-nodrag]')) return;
+      if (!e.deltaY) return;
+      // Ctrl + колесо і щипок тачпада також надходять як wheel.
+      e.preventDefault();
       const now = Date.now();
       if (this.lastWheel && now - this.lastWheel < 250) return;
       this.lastWheel = now;
       set({ zoom: Math.max(0, Math.min(ZOOMS.length - 1, zi + (e.deltaY < 0 ? 1 : -1))) });
     };
 
+    const analyticsChart = feed?.chart(tab, tab === 'seaThreat' ? { activeSector, showNeutral: lay.neutral } : undefined) ?? window.seaEmptyChart;
+    const readChart = (event, key) => {
+      const value = window.inspectSeaChart(event);
+      set({ chartReading: value ? { key, value } : null });
+    };
+    const chartValue = (key) => st.chartReading?.key === key ? st.chartReading.value : '';
+    const analyticsKey = `analytics:${tab}:${sel?.id ?? ''}`;
+    const signalKey = `signal:${sel?.id ?? ''}`;
+    const depthKey = `depth:${sel?.id ?? ''}`;
     return {
       geo,
       tiles,
@@ -1162,23 +1253,40 @@ class Component extends DCLogic {
       hasAttribution: Boolean(tileSource && lay.basemap),
       attribution: tileSource?.attribution ?? '',
       zonePaths,
-      analyticsChart: feed?.chart(tab) ?? window.seaEmptyChart,
+      analyticsChart,
+      analyticsChartClass: tab === 'seaThreat' || window.canInspectSeaChart(analyticsChart) ? 'server-chart chart-inspect' : 'server-chart',
+      analyticsValue: chartValue(analyticsKey),
+      sectorControls: tab === 'seaThreat',
+      sectorValue: Number.isInteger(activeSector) ? String(activeSector) : '',
+      sectorOptions: Array.from({ length: 16 }, (_, id) => ({
+        id: String(id), name: `${(id * 22.5).toLocaleString('uk-UA')}°`,
+      })),
+      sectorSummary: Number.isInteger(activeSector) ? `На карті: ${shown.filter(sectorMatch).length}` : '',
+      changeSector: (event) => set({ sectorIndex: event.target.value === '' ? null : Number(event.target.value) }),
+      clickSector: (event) => {
+        if (tab !== 'seaThreat') { readChart(event, analyticsKey); return; }
+        if (!feed?.tracks.size) return;
+        const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+        const index = window.seaSector.atPoint((event.clientX - left) / width, (event.clientY - top) / height);
+        if (index !== null) set({ sectorIndex: index === activeSector ? null : index });
+      },
       analyticsTitle: allowed.find(([id]) => id === tab)?.[1] ?? 'Аналітика',
       analyticsModes,
       showOverviewCounts: section === 'overview',
       showEnvironmentNote: section === 'environment',
       overviewCounts,
       signalChart: feed?.chart("signal") ?? window.seaEmptyChart,
+      inspectSignal: (event) => readChart(event, signalKey),
+      signalValue: chartValue(signalKey),
       // Розріз контакту: лише для підводної цілі з відомою глибиною.
       hasDepthChart: !!sel && sel.fr === 'sub' && !!sel.depthRange,
       depthChart: sel?.fr === 'sub' && sel.depthRange ? feed?.chart('subDepth') ?? window.seaEmptyChart : window.seaEmptyChart,
-      setLayer: (el) => {
-        this.layer = el;
-      },
+      inspectDepth: (event) => readChart(event, depthKey),
+      depthValue: chartValue(depthKey),
+      setLayer: (el) => this.attachMapLayer(el),
       onDown,
       onMove,
       onUp,
-      onWheel,
       // рядок інструментів
       panelButtons,
       analyticsOpen,
@@ -1248,6 +1356,11 @@ class Component extends DCLogic {
       signGroups,
       // картка
       cardOn,
+      cardClass: st.cardExpanded ? 'demo-object-card expanded' : 'demo-object-card',
+      cardExpanded: String(!!st.cardExpanded),
+      resizeCardLabel: st.cardExpanded ? 'Згорнути картку' : 'Розгорнути картку',
+      resizeCardIcon: st.cardExpanded ? 'M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6' : 'M9 3H3v6m12-6h6v6M9 21H3v-6m12 6h6v-6',
+      toggleCardSize: () => set({ cardExpanded: !st.cardExpanded }),
       isGenCard: cardOn,
       closeCard: () => { feed?.select(null); set({ cardOpen: false }); },
       gen,

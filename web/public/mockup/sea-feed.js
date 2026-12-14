@@ -55,6 +55,8 @@
               track,
               from: previous ? this.position(previous, now) : track,
               started: now,
+              received: now,
+              dataTime: message.t,
               history: previous ? [previous.track, ...previous.history].slice(0, 10) : [],
             });
           }
@@ -84,7 +86,10 @@
         case 'status':
           if (message.paused && !this.paused) this.pausedAt = now;
           if (!message.paused && this.paused && this.pausedAt !== undefined) {
-            for (const sample of this.tracks.values()) sample.started += now - this.pausedAt;
+            for (const sample of this.tracks.values()) {
+              sample.started += now - this.pausedAt;
+              sample.received += now - this.pausedAt;
+            }
             this.pausedAt = undefined;
           }
           this.paused = message.paused;
@@ -120,6 +125,7 @@
         const { track } = sample;
         const position = this.position(sample, now);
         const age = (Date.parse(this.time) - Date.parse(track.first_seen)) / 1000;
+        const updateAge = Math.max(0, (now - sample.received) / 1000);
         return {
           id: track.id,
           aff: track.aff,
@@ -128,6 +134,11 @@
           fr: { subsurface: 'sub', air: 'air', ground: 'ground' }[track.layer] ?? 'surface',
           alt: track.alt_m,
           az: position.bearing_deg,
+          bearing: track.bearing_deg,
+          updateAge,
+          lastUpdate: formatTime(sample.dataTime),
+          stale: updateAge >= 3,
+          freshnessOpacity: 1 - 0.65 * clamp((updateAge - 3) / 12),
           km: position.range_km,
           hdg: track.hdg_deg,
           kn: track.spd_kn,
@@ -164,9 +175,10 @@
       this.socket.close();
     }
 
-    chart(tab) {
-      if (!this.charts.has(tab)) this.charts.set(tab, window.renderSeaChart(this, tab));
-      return this.charts.get(tab);
+    chart(tab, options) {
+      const key = options ? `${tab}:${options.activeSector}:${options.showNeutral}` : tab;
+      if (!this.charts.has(key)) this.charts.set(key, window.renderSeaChart(this, tab, options));
+      return this.charts.get(key);
     }
   }
 
