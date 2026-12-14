@@ -1,6 +1,11 @@
 (() => {
   const formatTime = (value) => new Date(value).toISOString().slice(11, 19);
   const clamp = (value) => Math.max(0, Math.min(1, value));
+  // Застарілий трек: без оновлень щонайменше STALE_AFTER_S секунд. Далі знак тьмяніє
+  // впродовж FADE_S секунд до непрозорості FADE_MIN.
+  const STALE_AFTER_S = 3;
+  const FADE_S = 12;
+  const FADE_MIN = 0.35;
 
   class SeaDemoFeed {
     constructor(onChange) {
@@ -69,7 +74,7 @@
           this.surfaceHistory = [...(snapshot ? [] : this.surfaceHistory), [...this.tracks.values()]
             .map(({ track }) => track)
             .filter((track) => track.layer !== 'subsurface')  // усе, що бачить РЛС
-            .map(({ bearing_deg, aff }) => ({ bearing_deg, aff }))].slice(-120);
+            .map(({ id, bearing_deg, aff }) => ({ id, bearing_deg, aff }))].slice(-120);  // id — для кліку по «Водоспаду»
           this.ready = true;
           this.status = '';  // на звʼязку: кнопка показує лише час
           break;
@@ -137,8 +142,8 @@
           bearing: track.bearing_deg,
           updateAge,
           lastUpdate: formatTime(sample.dataTime),
-          stale: updateAge >= 3,
-          freshnessOpacity: 1 - 0.65 * clamp((updateAge - 3) / 12),
+          stale: updateAge >= STALE_AFTER_S,
+          freshnessOpacity: 1 - (1 - FADE_MIN) * clamp((updateAge - STALE_AFTER_S) / FADE_S),
           km: position.range_km,
           hdg: track.hdg_deg,
           kn: track.spd_kn,
