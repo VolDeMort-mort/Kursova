@@ -1,9 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Джерело даних: `file` програє mock-файл, `ws` підключається до Python-сервера. */
-  readonly VITE_FEED?: string;
-  /** WebSocket-адреса для WebSocketFeed. */
+  /** WebSocket-адреса Python-сервера; з неї ж vite.config.ts бере адресу для проксі /ws/sea. */
   readonly VITE_WS_URL?: string;
 }
 

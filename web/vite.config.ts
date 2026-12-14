@@ -1,21 +1,37 @@
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 
-// Застосунок читає mock-дані й зони з ../shared, тому dev-серверу треба дозволити доступ туди.
+// Застосунок читає зони з ../shared, тому dev-серверу треба дозволити доступ туди.
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
-export default defineConfig({
-  server: {
-    port: 5173,
-    fs: { allow: [repoRoot] },
-    proxy: { '/ws/sea': { target: 'ws://127.0.0.1:8000', ws: true } },
-  },
-  build: {
-    chunkSizeWarningLimit: 1200,
-    rollupOptions: {
-      output: {
-        manualChunks: { ol: ['ol'], milsymbol: ['milsymbol'] },
+// Python-сервер за замовчуванням; змінюється через VITE_WS_URL у .env.local (напр., інший порт).
+const DEFAULT_WS_URL = 'ws://127.0.0.1:8000/ws';
+
+/** Адреса Python-сервера для проксі /ws/sea: та сама, що й у VITE_WS_URL, але без шляху. */
+function seaProxyTarget(wsUrl: string): string {
+  const url = new URL(wsUrl);
+  // uvicorn слухає 127.0.0.1, а localhost у Node може піти на ::1.
+  if (url.hostname === 'localhost') url.hostname = '127.0.0.1';
+  return url.origin;
+}
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  return {
+    server: {
+      port: 5173,
+      fs: { allow: [repoRoot] },
+      proxy: {
+        '/ws/sea': { target: seaProxyTarget(env.VITE_WS_URL || DEFAULT_WS_URL), ws: true },
       },
     },
-  },
+    build: {
+      chunkSizeWarningLimit: 1200,
+      rollupOptions: {
+        output: {
+          manualChunks: { ol: ['ol'], milsymbol: ['milsymbol'] },
+        },
+      },
+    },
+  };
 });

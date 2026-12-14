@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.local/radar-map/messages.schema.json",
   "title": "Radar map feed messages",
-  "description": "Contract between the data source (mock player or Python server) and the web client. TypeScript mirror: web/src/types.ts.",
+  "description": "Contract between the Python server and the web client. TypeScript mirror: web/src/types.ts.",
   "oneOf": [
     { "$ref": "#/$defs/ServerMessage" },
     { "$ref": "#/$defs/ClientMessage" }
@@ -114,11 +114,6 @@
       "additionalProperties": false,
       "required": ["type"],
       "properties": { "type": { "enum": ["pause", "resume"] } }
-    },
-    "MockFile": {
-      "description": "Format of shared/mock/*.json: messages ordered by t; equal t = one frame.",
-      "type": "array",
-      "items": { "$ref": "#/$defs/ServerMessage" }
     }
   }
 }

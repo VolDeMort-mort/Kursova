@@ -57,7 +57,8 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
   color: #1c2328;
   font: 14px 'IBM Plex Sans', system-ui, sans-serif;
 }
-.demo-workspace { flex: 1 1 auto; display: flex; min-width: 0; }
+/* --aw — ширина панелі «Аналітика»; на широкому екрані панель накладається на карту, а не зсуває її */
+.demo-workspace { --aw: clamp(320px, 28vw, 384px); position: relative; flex: 1 1 auto; display: flex; min-width: 0; }
 .demo-map { min-height: max(360px, calc(100dvh - 60px)); }
 .demo-analytics {
   flex: 0 0 clamp(320px, 28vw, 384px);
@@ -68,8 +69,20 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
 .demo-analytics svg,
 .demo-object-card svg { max-width: 100%; }
 .demo-object-card { max-width: calc(100% - 24px); max-height: 62%; overflow: auto !important; }
-.demo-alert { flex-wrap: wrap; }
 
+@media (min-width: 761px) {
+  .demo-analytics {
+    position: absolute; top: 0; right: 0; bottom: 0; z-index: 6;
+    width: var(--aw); max-height: none;
+    box-shadow: -8px 0 24px rgba(28,35,40,0.14);
+  }
+  /* елементи карти, які не мають ховатися під панеллю */
+  .analytics-open .map-ctrl { right: calc(var(--aw) + 12px) !important; }
+  .analytics-open .demo-alert {
+    left: calc((100% - var(--aw)) / 2) !important;
+    width: min(640px, calc(100% - var(--aw) - 24px)) !important;
+  }
+}
 @media (max-width: 760px) {
   .demo-workspace { flex-direction: column; }
   .demo-map { flex: 0 0 auto !important; min-height: clamp(320px, 57dvh, 640px); }
@@ -77,7 +90,7 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
   .demo-toolbar input[type="search"] { width: min(240px, 65vw) !important; }
   .demo-toolbar ul { left: 0 !important; width: min(300px, 84vw) !important; }
   .demo-map section { max-height: calc(100% - 24px) !important; }
-  .demo-alert { top: 46px !important; }
+  .demo-alert { top: 46px !important; flex-wrap: wrap; }
 }
 .demo-cluster {
   z-index: 2;
@@ -149,11 +162,6 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
       </sc-if>
     </div>
 
-    <button type="button" role="switch" aria-checked="{{subChecked}}" onClick="{{toggleSub}}" style="{{switchStyle}}">
-      <span aria-hidden="true" style="{{trackStyle}}"><span style="{{knobStyle}}"></span></span>
-      <span>Підводний простір</span>
-      <span style="{{subCountStyle}}">{{subThreats}}</span>
-    </button>
     <div style="flex: 1 1 auto"></div>
     <button type="button" aria-pressed="{{pausedStr}}" onClick="{{togglePause}}" style="{{liveStyle}}"><span style="{{liveDotStyle}}"></span>{{liveText}}</button>
     <div style="display: flex; gap: 6px">
@@ -165,10 +173,16 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
     </div>
   </header>
 
-  <div class="demo-workspace">
+  <div class="{{workspaceClass}}">
 
     <main class="demo-map" aria-label="Карта морської обстановки, Одеса. Перетягуйте мишею, щоб зсунути, колесо — масштаб" onPointerDown="{{onDown}}" onPointerMove="{{onMove}}" onPointerUp="{{onUp}}" onPointerCancel="{{onUp}}" onWheel="{{onWheel}}" style="position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; background: #D9E8F0; cursor: grab; touch-action: none; user-select: none">
       <div ref="{{setLayer}}" style="position: absolute; inset: 0">
+      <div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none">
+        <sc-for list="{{tiles}}" as="tile" hint-placeholder-count="0">
+          <div style="{{tile.style}}"></div>
+        </sc-for>
+      </div>
+      <sc-if value="{{schemeOn}}" hint-placeholder-val="{{ true }}">
       <svg aria-hidden="true" width="1" height="1" style="position: absolute; left: 50%; top: 50%; overflow: visible">
         <path d="{{geo.deep}}" fill="#A9C8DD"></path>
         <path d="{{geo.d30}}" fill="#B9D3E6"></path>
@@ -185,6 +199,7 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
         <path d="{{geo.piers}}" fill="none" stroke="#8E9A80" stroke-width="{{geo.pierOuter}}" stroke-linecap="square"></path>
         <path d="{{geo.piers}}" fill="none" stroke="#DCE0D2" stroke-width="{{geo.pierInner}}" stroke-linecap="square"></path>
       </svg>
+      </sc-if>
       <svg aria-hidden="true" width="1" height="1" style="position:absolute;left:50%;top:50%;overflow:visible;pointer-events:none">
         <sc-for list="{{zonePaths}}" as="zone"><polygon points="{{zone.points}}" fill="{{zone.color}}" fill-opacity="0.08" stroke="{{zone.color}}" stroke-width="1.5" stroke-dasharray="5 4"></polygon></sc-for>
       </svg>
@@ -221,7 +236,7 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
         <sc-if value="{{o.focused}}" hint-placeholder-val="{{ false }}">
           <div aria-hidden="true" style="{{o.focusStyle}}"></div>
         </sc-if>
-        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" style="{{o.symbolStyle}}"><path d="{{o.fillD}}" fill="{{o.fill}}" opacity="{{o.opacity}}"></path><path d="{{o.strokeD}}" fill="none" stroke="#1C2328" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" style="{{o.symbolStyle}}"><path d="{{o.fillD}}" fill="{{o.fill}}" opacity="{{o.opacity}}"></path><path d="{{o.haloD}}" fill="none" stroke="rgba(6,14,20,0.75)" stroke-width="4" stroke-linejoin="round"></path><path d="{{o.strokeD}}" fill="none" stroke="{{o.stroke}}" stroke-width="{{o.strokeWidth}}" stroke-linejoin="round"></path><g transform="{{o.glyphT}}"><path d="{{o.glyphF}}" fill="#0B1A24"></path><path d="{{o.glyphS}}" fill="none" stroke="#0B1A24" stroke-width="1.2" stroke-linecap="round"></path></g></svg>
         <sc-if value="{{o.isNew}}" hint-placeholder-val="{{ false }}">
           <span style="{{o.badgeStyle}}">Н</span>
         </sc-if>
@@ -255,19 +270,27 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
       <div aria-hidden="true" style="position: absolute; top: 12px; right: {{rightPx}}px; padding: 4px 6px 2px; background: rgba(255,255,255,0.85); border: 1px solid #D6DAD2; border-radius: 6px">
         <svg width="22" height="34" viewBox="0 0 22 34"><path d="M11 2 L18 20 L11 15 L4 20 Z" fill="#1C2328"></path><text x="11" y="32" text-anchor="middle" font-size="11" font-weight="600" font-family="IBM Plex Mono, monospace" fill="#1C2328">N</text></svg>
       </div>
-      <div style="position: absolute; right: {{rightPx}}px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding: 4px 6px; font: 11px 'IBM Plex Mono', monospace; color: #3D464D; background: rgba(255,255,255,0.85); border-radius: 4px">
+      <div class="map-ctrl" role="group" aria-label="Підкладка карти" data-nodrag="1" style="position: absolute; top: 64px; right: {{rightPx}}px; display: flex; flex-direction: column; overflow: hidden; background: #FFFFFF; border: 1px solid #C9CEC6; border-radius: 6px; box-shadow: 0 2px 8px rgba(28,35,40,0.16)">
+        <sc-for list="{{basemapModes}}" as="m" hint-placeholder-count="3">
+          <button type="button" aria-pressed="{{m.pressed}}" onClick="{{m.pick}}" style="{{m.style}}">{{m.label}}</button>
+        </sc-for>
+      </div>
+      <div class="map-ctrl" style="position: absolute; right: {{rightPx}}px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding: 4px 6px; font: 11px 'IBM Plex Mono', monospace; color: #3D464D; background: rgba(255,255,255,0.85); border-radius: 4px">
         <span>{{scaleText}}</span>
         <span style="{{scaleBarStyle}}"></span>
+        <sc-if value="{{hasAttribution}}" hint-placeholder-val="{{ false }}">
+          <span style="max-width: 260px; font: 9px 'IBM Plex Sans', sans-serif; color: #5B646B; text-align: right">{{attribution}}</span>
+        </sc-if>
       </div>
 
       <sc-if value="{{paused}}" hint-placeholder-val="{{ false }}">
-        <div style="position: absolute; top: 12px; right: {{rightPx2}}px; padding: 6px 10px; font: 600 12px 'IBM Plex Mono', monospace; color: #7A4F00; background: #FBF1DC; border: 1px solid #E8C983; border-radius: 6px">ПАУЗА · дані не оновлюються</div>
+        <div class="map-ctrl" style="position: absolute; top: 12px; right: {{rightPx2}}px; padding: 6px 10px; font: 600 12px 'IBM Plex Mono', monospace; color: #7A4F00; background: #FBF1DC; border: 1px solid #E8C983; border-radius: 6px">ПАУЗА · дані не оновлюються</div>
       </sc-if>
 
       <sc-if value="{{toastOn}}" hint-placeholder-val="{{ true }}">
-        <div class="demo-alert" role="alert" style="position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 24px)); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; color: #FFFFFF; background: #B3261E; border-radius: 8px; box-shadow: 0 6px 24px rgba(28,35,40,0.22)">
+        <div class="demo-alert" role="alert" style="position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: min(640px, calc(100% - 24px)); box-sizing: border-box; display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; color: #FFFFFF; background: #B3261E; border-radius: 8px; box-shadow: 0 6px 24px rgba(28,35,40,0.22)">
           <span style="flex: none; padding: 2px 6px; font: 700 11px 'IBM Plex Mono', monospace; letter-spacing: 0.04em; color: #B3261E; background: #FFFFFF; border-radius: 3px">ЗАГРОЗА</span>
-          <span style="flex: 1 1 auto; font-size: 13px; line-height: 1.35">{{toastText}}</span>
+          <span style="flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 1.35">{{toastText}}</span>
           <button type="button" onClick="{{toastShow}}" style="flex: none; min-height: 32px; padding: 0 10px; font: 600 13px 'IBM Plex Sans', sans-serif; color: #B3261E; background: #FFFFFF; border: 0; border-radius: 5px">Показати</button>
           <button type="button" aria-label="Закрити сповіщення" onClick="{{toastClose}}" style="flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; color: #FFFFFF; background: transparent; border: 0; border-radius: 5px">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
@@ -335,13 +358,14 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
                   <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px">
                     <sc-for list="{{g.items}}" as="i" hint-placeholder-count="4">
                       <div style="display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #3D464D; text-align: center">
-                        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="{{i.fillD}}" fill="{{i.fill}}" opacity="{{i.opacity}}"></path><path d="{{i.strokeD}}" fill="none" stroke="#1C2328" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+                        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="{{i.fillD}}" fill="{{i.fill}}" opacity="{{i.opacity}}"></path><path d="{{i.strokeD}}" fill="none" stroke="#1C2328" stroke-width="1.5" stroke-linejoin="round"></path><path d="{{i.glyphF}}" fill="#0B1A24"></path><path d="{{i.glyphS}}" fill="none" stroke="#0B1A24" stroke-width="1.2" stroke-linecap="round"></path></svg>
                         {{i.label}}
                       </div>
                     </sc-for>
                   </div>
                 </div>
               </sc-for>
+              <p style="margin: 0; font-size: 12px; color: #5B646B">На підкладці «Супутник» форми ті самі, але кольори яскравіші, контур білий, а всередині силует типу цілі: корабель, катер, БЕК, судно, підводний човен, НПА, міна.</p>
               <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #3D464D">
                 <span style="font-size: 12px; font-weight: 600">Позначки</span>
                 <span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; box-sizing: border-box; border: 2px solid #D64545; border-radius: 50%"></span>у зоні обмеження</span>
@@ -355,13 +379,14 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
             </sc-if>
             <sc-if value="{{helpControls}}" hint-placeholder-val="{{ false }}">
               <dl style="margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; font-size: 13px">
-                <dt style="font-weight: 600">Клік по знаку</dt><dd style="margin: 0">картка цілі внизу ліворуч</dd>
-                <dt style="font-weight: 600">Підводний простір</dt><dd style="margin: 0">показати контакти ГАС на тій самій карті</dd>
+                <dt style="font-weight: 600">Клік по знаку</dt><dd style="margin: 0">картка цілі внизу ліворуч: спектрограма, для підводних цілей ще й розріз контакту (глибина й дальність)</dd>
+                <dt style="font-weight: 600">«Шари»</dt><dd style="margin: 0">підводні, повітряні й наземні цілі вмикаються окремо</dd>
                 <dt style="font-weight: 600">Пошук</dt><dd style="margin: 0">номер або тип, Enter — перейти до цілі</dd>
                 <dt style="font-weight: 600">Подія в списку</dt><dd style="margin: 0">перейти до цілі на карті</dd>
                 <dt style="font-weight: 600">«Показати» в сповіщенні</dt><dd style="margin: 0">перейти до загрози</dd>
                 <dt style="font-weight: 600">Перетягування</dt><dd style="margin: 0">зсув карти мишею чи пальцем</dd>
                 <dt style="font-weight: 600">Колесо миші, + / −</dt><dd style="margin: 0">масштаб</dd>
+                <dt style="font-weight: 600">Схема / Рельєф / Супутник</dt><dd style="margin: 0">підкладка карти (праворуч під стрілкою півночі)</dd>
                 <dt style="font-weight: 600">Будиночок</dt><dd style="margin: 0">початковий вигляд</dd>
                 <dt style="font-weight: 600">РЛС · час</dt><dd style="margin: 0">пауза і продовження</dd>
                 <dt style="font-weight: 600">×</dt><dd style="margin: 0">закрити панель, картку чи сповіщення</dd>
@@ -377,7 +402,7 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
           <sc-if value="{{isGenCard}}" hint-placeholder-val="{{ false }}">
             <div style="width: 360px; box-sizing: border-box; display: flex; flex-direction: column; gap: 9px; padding: 12px 16px; background: #FFFFFF">
               <div style="display: flex; align-items: center; gap: 10px">
-                <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" style="flex: none"><path d="{{gen.fillD}}" fill="{{gen.fill}}" opacity="{{gen.opacity}}"></path><path d="{{gen.strokeD}}" fill="none" stroke="#1C2328" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+                <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" style="flex: none"><path d="{{gen.fillD}}" fill="{{gen.fill}}" opacity="{{gen.opacity}}"></path><path d="{{gen.strokeD}}" fill="none" stroke="#1C2328" stroke-width="1.5" stroke-linejoin="round"></path><path d="{{gen.glyphF}}" fill="#0B1A24"></path><path d="{{gen.glyphS}}" fill="none" stroke="#0B1A24" stroke-width="1.2" stroke-linecap="round"></path></svg>
                 <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column">
                   <strong style="font: 600 15px 'IBM Plex Mono', monospace">{{gen.title}}</strong>
                   <span style="font-size: 12px; color: #3D464D">{{gen.sub}}</span>
@@ -398,6 +423,12 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
                 <figcaption>Спектрограма</figcaption>
                 <img class="server-chart" src="{{signalChart}}" alt="Інтенсивність сигналу вибраного об’єкта">
               </figure>
+              <sc-if value="{{hasDepthChart}}" hint-placeholder-val="{{ false }}">
+                <figure class="server-chart-card">
+                  <figcaption>Розріз контакту</figcaption>
+                  <img class="server-chart" src="{{depthChart}}" alt="Глибина й дальність вибраного підводного контакту">
+                </figure>
+              </sc-if>
             </div>
           </sc-if>
         </div>
@@ -439,15 +470,70 @@ a{color:#1F6FB0}a:hover{color:#0E3A63}
         <sc-if value="{{showEnvironmentNote}}">
           <p class="analytics-source">Синтетичний сценарій. Глибини та погодні ряди наведено для демонстрації діаграм.</p>
         </sc-if>
-        <sc-if value="{{showDiagnosticsNote}}">
-          <p class="analytics-source">{{diagnosticsNote}}</p>
-        </sc-if>
       </aside>
     </sc-if>
   </div>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"underwater":{"editor":"boolean","default":false},"speed":{"editor":"range","min":1,"max":60,"step":1,"unit":"×","default":10},"$preview":{"width":1440,"height":900}}'>
+// Підкладки з тайлами. Google Maps тайли без платного API-ключа використовувати не можна,
+// тому відкриті джерела з обовʼязковою атрибуцією.
+const TILE_PX = 256;
+const TILE_MIN_ZOOM = 3;
+const TILE_MARGIN_PX = 256; // запас за краєм карти, щоб під час перетягування не було порожнечі
+const BASEMAP_LABELS = { scheme: 'Схема', terrain: 'Рельєф', satellite: 'Супутник' };
+const TILE_SOURCES = {
+  terrain: {
+    urls: ['https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png'],
+    maxZoom: 17,
+    attribution: 'Карта: © OpenStreetMap, SRTM · стиль © OpenTopoMap (CC-BY-SA)',
+  },
+  satellite: {
+    // Перший шар — підписи поверх знімка (як «гібрид» у Google Maps).
+    urls: [
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    ],
+    maxZoom: 18,
+    attribution: 'Знімки: © Esri, Maxar, Earthstar Geographics',
+  },
+};
+
+// Знаки APP-6 на супутниковій підкладці: ті самі форми за належністю, але насичені кольори,
+// білий контур із темною обвідкою й силует типу цілі всередині (координати в рамці 26×26).
+const SAT_FILL = { friend: '#2EB8FF', hostile: '#FF3B30', unknown: '#FFD60A', neutral: '#30D158' };
+const SAT_SCALE = 1.15;
+const GLYPHS = {
+  warship: { f: 'M6.5 14 H19.5 L17.5 17 H8.5 Z M10.5 11 H15.5 V14 H10.5 Z M12.4 8 H13.6 V11 H12.4 Z' },
+  patrol: { f: 'M7.5 14 H18.5 L16.8 16.6 H9.2 Z M10.5 11.5 H14.5 V14 H10.5 Z' },
+  boat: { f: 'M8 14 H18 L16.4 16.4 H9.6 Z M11 12 H14 V14 H11 Z' },
+  usv: { f: 'M8 14 H18 L16.4 16.4 H9.6 Z', s: 'M13 14 V10 M11.5 10 H14.5' },
+  small: { f: 'M10.5 13.6 H15.5 L14.6 15.4 H11.4 Z' },
+  cargo: { f: 'M6.5 14 H19.5 L18 17 H8 Z M8.5 11 H11.5 V14 H8.5 Z M12 11 H15 V14 H12 Z M15.5 12 H18 V14 H15.5 Z' },
+  tanker: { f: 'M6.5 14 H19.5 L18 17 H8 Z M8 12.6 H18 V14 H8 Z M15.6 10.4 H18 V12.6 H15.6 Z' },
+  fishing: { f: 'M8 14 H18 L16.4 16.4 H9.6 Z M14 11.6 H16.5 V14 H14 Z', s: 'M10 14 L10 9 L15 12' },
+  submarine: { f: 'M6.5 13.5 Q6.5 12 9 12 H17.5 Q19.8 12 19.8 13.5 Q19.8 15 17.5 15 H9 Q6.5 15 6.5 13.5 Z M11 9.8 H13.8 V12 H11 Z' },
+  uuv: { f: 'M8 12.6 H16.8 Q18.6 12.6 18.6 13.5 Q18.6 14.4 16.8 14.4 H8 Z M6.6 11.6 L8 12.6 V14.4 L6.6 15.4 Z' },
+  mine: { f: 'M10.6 13 A2.4 2.4 0 1 1 15.4 13 A2.4 2.4 0 1 1 10.6 13 Z', s: 'M13 8.8 V10 M13 16 V17.2 M8.8 13 H10 M16 13 H17.2 M10 10 L10.8 10.8 M15.2 15.2 L16 16 M16 10 L15.2 10.8 M10.8 15.2 L10 16' },
+  bio: { f: 'M7.5 13 Q11.5 9.6 15.6 13 Q11.5 16.4 7.5 13 Z M15.6 13 L18.6 11 V15 Z' },
+  // повітряні
+  fighter: { f: 'M13 6.5 L14 10.5 L19 13.6 V14.8 L14 13.8 L13.8 17 L15.4 18.2 V19 L13 18.4 L10.6 19 V18.2 L12.2 17 L12 13.8 L7 14.8 V13.6 L12 10.5 Z' },
+  helicopter: { f: 'M10.5 12 H15.5 Q17.2 12 17.2 13.6 Q17.2 15.6 15 15.6 H10.5 Z M17.2 13.2 H20 V14.2 H17.2 Z', s: 'M7.5 10.4 H18.5 M13 10.4 V12' },
+  uav: { f: 'M13 8 L19 16.5 L13 15 L7 16.5 Z' },
+  uav_recon: { f: 'M12.4 8 H13.6 V18 H12.4 Z M8 11.6 H18 V12.9 H8 Z M10.6 17 H15.4 V18.2 H10.6 Z' },
+  // наземні
+  sam: { f: 'M7 15 H19 V17 H7 Z M9.5 14.6 L16.8 10.4 L17.5 11.6 L10.2 15.4 Z M8.6 18.4 A1 1 0 1 0 10.6 18.4 A1 1 0 1 0 8.6 18.4 Z M15.4 18.4 A1 1 0 1 0 17.4 18.4 A1 1 0 1 0 15.4 18.4 Z' },
+  truck: { f: 'M7 11 H15 V16.5 H7 Z M15.5 13 H18 L19 14.6 V16.5 H15.5 Z M8.4 18 A1 1 0 1 0 10.4 18 A1 1 0 1 0 8.4 18 Z M15.6 18 A1 1 0 1 0 17.6 18 A1 1 0 1 0 15.6 18 Z' },
+  apc: { f: 'M7 13.5 L9 11 H17 L19 13.5 V16.5 H7 Z M12 9.3 H15 V11 H12 Z M8.4 18 A1 1 0 1 0 10.4 18 A1 1 0 1 0 8.4 18 Z M12 18 A1 1 0 1 0 14 18 A1 1 0 1 0 12 18 Z M15.6 18 A1 1 0 1 0 17.6 18 A1 1 0 1 0 15.6 18 Z' },
+  car: { f: 'M8 14 L10 11.5 H16 L18 14 V16.4 H8 Z M9 17.6 A1 1 0 1 0 11 17.6 A1 1 0 1 0 9 17.6 Z M15 17.6 A1 1 0 1 0 17 17.6 A1 1 0 1 0 15 17.6 Z' },
+};
+// Повітряні й наземні знаки без силуету типу не відрізнити від морських, тож у них він завжди.
+const ALWAYS_GLYPH = { air: true, ground: true };
+// Приклад силуету для довідки «Умовні знаки».
+const SIGN_SAMPLE = { air: 'uav', ground: 'truck' };
+// Рамки підводних цілей відкриті згори, тож силует трохи піднімаємо.
+const SUB_GLYPH_SHIFT = 'translate(0,-2.5)';
+
 class Component extends DCLogic {
   componentDidMount() {
     this.seaFeed = new window.SeaDemoFeed(() => this.setState({ receivedAt: performance.now() }));
@@ -470,7 +556,7 @@ class Component extends DCLogic {
 
     // --- Стан інтерфейсу ------------------------------------------------------------------
     const subOn = st.subOn ?? (this.props.underwater ?? false);
-    const lay = { basemap: true, zones: true, rings: true, fairway: true, vectors: true, trails: true, labels: true, neutral: true, ...(st.layers || {}) };
+    const lay = { basemap: true, zones: true, rings: true, fairway: true, vectors: true, trails: true, labels: true, neutral: true, air: true, ground: true, ...(st.layers || {}) };
     const panel = st.panel || null;
     const analyticsOpen = st.analytics ?? true;
     const feed = this.seaFeed;
@@ -543,7 +629,10 @@ class Component extends DCLogic {
       const o = offsetLine(SHORE, d);
       return path([[-120, -120], [o[0][0], -120], ...o, [120, o[o.length - 1][1]], [120, 120], [-120, 120]]);
     };
-    const relief = lay.basemap;
+    // Підкладка: «Схема» — стилізована карта (працює без інтернету), «Рельєф» і «Супутник» — тайли.
+    const basemapMode = st.basemapMode || 'terrain';
+    const scheme = basemapMode === 'scheme';
+    const relief = lay.basemap && scheme;
     const geo = {
       // глибини: що глибше, то темніше
       deep: relief ? path([[-120, -120], [120, -120], [120, 120], [-120, 120]]) : '',
@@ -596,7 +685,7 @@ class Component extends DCLogic {
     const water = "font:italic 500 12px 'IBM Plex Sans',sans-serif;color:#2F5675;white-space:nowrap;transform:translate(-50%,-50%);";
     const height = "font:italic 10px 'IBM Plex Mono',monospace;color:#7A6A45;white-space:nowrap;transform:translate(-50%,-50%);";
     const depth = "font:10px 'IBM Plex Mono',monospace;color:#2F5675;white-space:nowrap;";
-    if (lay.basemap) {
+    if (relief) {
       place(-4.5, -4, 'ОДЕСА', "font:700 18px 'IBM Plex Sans',sans-serif;letter-spacing:0.12em;color:#7D8178;white-space:nowrap;transform:translate(-50%,-50%);");
       place(-1.3, 3.2, 'Пересип', town);
       place(0.6, -2.4, 'Ланжерон', town);
@@ -631,14 +720,55 @@ class Component extends DCLogic {
     }
     if (lay.rings) {
       for (const r of feed?.settings?.site?.ranges_km ?? []) {
-        add(circle(0, 0, r, 'border:1px dashed rgba(28,35,40,0.28);'));
-        add(at(r * 0.72 + 0.2, -r * 0.72) + "font:11px 'IBM Plex Mono',monospace;color:#34536A;", `${r} км`);
+        add(circle(0, 0, r, basemapMode === 'satellite' ? 'border:1px dashed rgba(255,255,255,0.7);' : 'border:1px dashed rgba(28,35,40,0.28);'));
+        add(at(r * 0.72 + 0.2, -r * 0.72) + "font:11px 'IBM Plex Mono',monospace;color:#34536A;" + (scheme ? '' : 'padding:0 3px;background:rgba(255,255,255,0.8);border-radius:3px;'), `${r} км`);
       }
     }
     const radar = feed?.settings?.site?.radar;
     const projects = ([lon, lat]) => [
       (lon - radar.lon) * 111.32 * Math.cos(rad(radar.lat)), (lat - radar.lat) * 111.2,
     ];
+    // Тайли Web Mercator: кожен тайл ставимо за його кутами в км від РЛС, тож тайли й цілі збігаються.
+    const tiles = [];
+    const tileSource = TILE_SOURCES[basemapMode];
+    if (radar && tileSource && lay.basemap) {
+      const KM_PER_DEG_LON = 111.32 * Math.cos(rad(radar.lat));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const tz = Math.max(TILE_MIN_ZOOM, Math.min(tileSource.maxZoom,
+        Math.round(Math.log2((K * dpr * 360 * KM_PER_DEG_LON) / TILE_PX))));
+      const n = 2 ** tz;
+      const lonToX = (lon) => ((lon + 180) / 360) * n;
+      const latToY = (lat) => ((1 - Math.log(Math.tan(rad(lat)) + 1 / Math.cos(rad(lat))) / Math.PI) / 2) * n;
+      const xToLon = (x) => (x / n) * 360 - 180;
+      const yToLat = (y) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI;
+      const w = (this.layer?.clientWidth || window.innerWidth) / 2 + TILE_MARGIN_PX;
+      const h = (this.layer?.clientHeight || window.innerHeight) / 2 + TILE_MARGIN_PX;
+      const lonAt = (x) => radar.lon + x / KM_PER_DEG_LON;
+      const latAt = (y) => radar.lat + y / 111.2;
+      const x0 = Math.floor(lonToX(lonAt(cx - w / K)));
+      const x1 = Math.floor(lonToX(lonAt(cx + w / K)));
+      const y0 = Math.floor(latToY(latAt(cy + h / K)));
+      const y1 = Math.floor(latToY(latAt(cy - h / K)));
+      for (let ty = Math.max(0, y0); ty <= Math.min(n - 1, y1); ty++) {
+        for (let tx = x0; tx <= x1; tx++) {
+          const [left, top] = scr(...projects([xToLon(tx), yToLat(ty)]));
+          const [right, bottom] = scr(...projects([xToLon(tx + 1), yToLat(ty + 1)]));
+          const l = Math.floor(left);
+          const t = Math.floor(top);
+          const urls = tileSource.urls.map((u) => `url("${u.replace('{z}', tz).replace('{x}', ((tx % n) + n) % n).replace('{y}', ty).replace('{s}', 'abc'[(tx + ty) % 3])}")`);
+          tiles.push({
+            style: `position:absolute;left:calc(50% + ${l}px);top:calc(50% + ${t}px);width:${Math.ceil(right) - l}px;height:${Math.ceil(bottom) - t}px;background-image:${urls.join(',')};background-size:100% 100%;`,
+          });
+        }
+      }
+    }
+    const basemapModes = Object.entries(BASEMAP_LABELS).map(([id, label]) => ({
+      label,
+      pressed: basemapMode === id ? 'true' : 'false',
+      style: `min-height:34px;padding:0 12px;font:500 12px 'IBM Plex Sans',sans-serif;text-align:left;border:0;border-bottom:1px solid #E3E6E0;${basemapMode === id ? 'color:#0E3A63;background:#DCE8F4;' : 'color:#1C2328;background:#FFFFFF;'}`,
+      pick: () => set({ basemapMode: id }),
+    }));
+
     const zonePaths = [];
     if (radar) {
       for (const feature of feed.settings.zones.features) {
@@ -656,7 +786,7 @@ class Component extends DCLogic {
         const color = kind === 'restricted' ? '#D64545' : '#2F6FB0';
         zonePaths.push({ points: points.map((p) => p.join(',')).join(' '), color });
         const top = points.reduce((a, b) => a[1] < b[1] ? a : b);
-        add('position:absolute;left:calc(50% + ' + top[0] + 'px);top:calc(50% + ' + (top[1] - 16) + 'px);' + mono + 'color:' + color + ';', name);
+        add('position:absolute;left:calc(50% + ' + top[0] + 'px);top:calc(50% + ' + (top[1] - 16) + 'px);' + mono + 'color:' + color + ';' + (scheme ? '' : 'text-shadow:0 0 3px #FFFFFF,0 0 3px #FFFFFF,0 0 2px #FFFFFF;'), name);
       }
     }
 
@@ -665,7 +795,8 @@ class Component extends DCLogic {
     const ALL = feed?.objects() ?? [];
     const SUB = ALL.filter((o) => o.fr === 'sub');
     const byId = Object.fromEntries(ALL.map((o) => [o.id, o]));
-    const shown = ALL.filter((o) => (o.fr !== 'sub' || subOn) && (lay.neutral || o.aff !== 'neutral'));
+    const shown = ALL.filter((o) => (o.fr !== 'sub' || subOn) && (o.fr !== 'air' || lay.air) &&
+      (o.fr !== 'ground' || lay.ground) && (lay.neutral || o.aff !== 'neutral'));
 
     const selectedRaw = st.selected;
     const selected = shown.some((o) => o.id === selectedRaw) ? selectedRaw : null;
@@ -679,10 +810,11 @@ class Component extends DCLogic {
       set({
         selected: id,
         cardOpen: true,
+        panel: null,
         center: xy(o.az, o.km),
         zoom: Math.max(zi, homeZoom + 1),
         subOn: o.fr === 'sub' ? true : subOn,
-        layers: o.aff === 'neutral' ? { ...lay, neutral: true } : lay,
+        layers: { ...lay, ...(o.aff === 'neutral' ? { neutral: true } : {}), ...(o.fr === 'air' || o.fr === 'ground' ? { [o.fr]: true } : {}) },
         searchOpen: false,
         query: '',
         openGroup: null,
@@ -693,6 +825,10 @@ class Component extends DCLogic {
     const FRAME = {
       surface: { friend: 'M3 13 A10 10 0 1 1 23 13 A10 10 0 1 1 3 13 Z', hostile: 'M13 2 L24 13 L13 24 L2 13 Z', unknown: QUAT, neutral: 'M6 6 H20 V20 H6 Z' },
       sub: { friend: 'M3 7 A10 10 0 0 0 23 7', hostile: 'M2 5 L13 22 L24 5', unknown: 'M2 6 Q2 15 7.5 16 Q13 25 18.5 16 Q24 15 24 6', neutral: 'M5 5 V21 H21 V5' },
+      // повітряні: рамка відкрита знизу
+      air: { friend: 'M3 21 V13 A10 10 0 0 1 23 13 V21', hostile: 'M3 21 V13 L13 3 L23 13 V21', unknown: 'M3 21 V12 A5 5 0 0 1 8.5 6.8 A5.5 5.5 0 0 1 17.5 6.8 A5 5 0 0 1 23 12 V21', neutral: 'M5 21 V5 H21 V21' },
+      // наземні: свій — прямокутник, решта — як у надводних
+      ground: { friend: 'M2 6 H24 V20 H2 Z', hostile: 'M13 2 L24 13 L13 24 L2 13 Z', unknown: QUAT, neutral: 'M6 6 H20 V20 H6 Z' },
     };
     const FILL = { friend: '#80E0FF', hostile: '#FF8080', unknown: '#FFFF80', neutral: '#AAFFAA' };
     const TEXT = { hostile: '#A12C2C', unknown: '#6E6200', friend: '#1F5F99', neutral: '#2F7A3A' };
@@ -700,7 +836,30 @@ class Component extends DCLogic {
     const AFF_LABEL = { hostile: 'противник', unknown: 'невідомий', friend: 'свій', neutral: 'нейтральний' };
     const frameOf = (fr, aff) => {
       const d = FRAME[fr][aff];
-      return { fillD: fr === 'sub' ? d + ' Z' : d, strokeD: d, fill: FILL[aff], opacity: aff === 'neutral' ? 0.7 : 1 };
+      return { fillD: fr === 'sub' || fr === 'air' ? d + ' Z' : d, strokeD: d, fill: FILL[aff], opacity: aff === 'neutral' ? 0.7 : 1 };
+    };
+    const glyphOf = (kind) => ({ glyphF: GLYPHS[kind]?.f || '', glyphS: GLYPHS[kind]?.s || '' });
+    // На супутнику: яскрава заливка, білий контур, темна обвідка й силует типу.
+    const satellite = basemapMode === 'satellite' && lay.basemap;
+    const INK = satellite ? SAT_FILL : TEXT; // колір векторів, слідів і пеленгів
+    const mapSymbolOf = (o) => {
+      const base = frameOf(o.fr, o.aff);
+      if (!satellite) {
+        const glyph = ALWAYS_GLYPH[o.fr] ? glyphOf(o.kind) : { glyphF: '', glyphS: '' };
+        return { ...base, haloD: '', stroke: '#1C2328', strokeWidth: 1.5, ...glyph, glyphT: '' };
+      }
+      const glyph = GLYPHS[o.kind] || {};
+      return {
+        ...base,
+        fill: SAT_FILL[o.aff],
+        opacity: 1,
+        haloD: base.strokeD,
+        stroke: '#FFFFFF',
+        strokeWidth: 1.8,
+        glyphF: glyph.f || '',
+        glyphS: glyph.s || '',
+        glyphT: o.fr === 'sub' ? SUB_GLYPH_SHIFT : '',
+      };
     };
     const corners = ['top left', 'top right', 'bottom left', 'bottom right']
       .map((p) => `linear-gradient(#0E3A63,#0E3A63) ${p}/12px 2px no-repeat,linear-gradient(#0E3A63,#0E3A63) ${p}/2px 12px no-repeat`)
@@ -748,7 +907,7 @@ class Component extends DCLogic {
       const labelVisible = !!label && (lay.labels || o.aff === 'hostile' || isNew || o.id === selected);
       const trail = [];
       const trailDot = (tx, ty, i) => ({
-        style: at(tx, ty) + `width:3px;height:3px;border-radius:50%;pointer-events:none;background:${TEXT[o.aff]};opacity:${(11 - i) / 14};`,
+        style: at(tx, ty) + `width:3px;height:3px;border-radius:50%;pointer-events:none;background:${INK[o.aff]};opacity:${(11 - i) / 14};` + (satellite ? 'box-shadow:0 0 0 1px rgba(6,14,20,0.6);' : ''),
       });
       if (feed && lay.trails && o.aff !== 'neutral' && o.kn > 0) {
         o.history.forEach((sample, index) => {
@@ -758,10 +917,10 @@ class Component extends DCLogic {
       }
       const r = {
         trail,
-        ...frameOf(o.fr, o.aff),
-        symbolStyle: pos + 'transform:translate(-50%,-50%);overflow:visible;',
+        ...mapSymbolOf(o),
+        symbolStyle: pos + (satellite ? `transform:translate(-50%,-50%) scale(${SAT_SCALE});filter:drop-shadow(0 1px 2px rgba(0,0,0,0.6));` : 'transform:translate(-50%,-50%);') + 'overflow:visible;',
         hasVector: lay.vectors && o.kn > 0,
-        vectorStyle: pos + `width:${vlen}px;height:0;border-top:1.5px ${o.fr === 'sub' ? 'dashed' : 'solid'} ${TEXT[o.aff]};transform-origin:0 0;transform:rotate(${o.hdg - 90}deg);`,
+        vectorStyle: pos + `width:${vlen}px;height:0;border-top:${satellite ? 2 : 1.5}px ${o.fr === 'sub' ? 'dashed' : 'solid'} ${INK[o.aff]};transform-origin:0 0;transform:rotate(${o.hdg - 90}deg);` + (satellite ? 'filter:drop-shadow(0 0 1px rgba(0,0,0,0.9));' : ''),
         ringed: !!o.analysis?.in_restricted_zone,
         ringStyle: pos + 'width:36px;height:36px;transform:translate(-50%,-50%);box-sizing:border-box;border:2px solid #D64545;border-radius:50%;',
         isNew,
@@ -773,7 +932,7 @@ class Component extends DCLogic {
         label,
         labelStyle: `position:absolute;${o.mark === 'above' ? `left:calc(50% + ${(sx - 40).toFixed(1)}px);top:calc(50% + ${(sy - 26).toFixed(1)}px);` : `left:calc(50% + ${(sx + 17).toFixed(1)}px);top:calc(50% + ${sy.toFixed(1)}px);transform:translateY(-50%);`}font:500 11px 'IBM Plex Mono',ui-monospace,monospace;color:${TEXT[o.aff]};background:rgba(255,255,255,0.92);border:1px solid rgba(28,35,40,0.35);padding:1px 4px;white-space:nowrap;`,
         aria: `${o.id}, ${o.type}, ${AFF_LABEL[o.aff]}. Показати картку`,
-        pick: () => { feed?.select(o.id); set({ selected: o.id, cardOpen: true }); },
+        pick: () => { feed?.select(o.id); set({ selected: o.id, cardOpen: true, panel: null }); },
         hitStyle: pos + 'width:30px;height:30px;transform:translate(-50%,-50%);padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;',
         passive: !!o.span,
         bearingStyle: '',
@@ -785,8 +944,8 @@ class Component extends DCLogic {
         const [mx, my] = xy(o.az, mid);
         const len = Math.max(20, (kmax - kmin) * K);
         const wid = Math.max(14, 2 * mid * Math.sin(rad(2.5)) * K);
-        r.bearingStyle = `position:absolute;left:calc(50% + ${ox.toFixed(1)}px);top:calc(50% + ${oy.toFixed(1)}px);width:${((kmax + 1.5) * K).toFixed(0)}px;height:0;border-top:1px dashed ${TEXT[o.aff]};opacity:0.7;transform-origin:0 0;transform:rotate(${o.az - 90}deg);`;
-        r.ellipseStyle = at(mx, my) + `width:${len.toFixed(0)}px;height:${wid.toFixed(0)}px;box-sizing:border-box;border:1px dashed ${TEXT[o.aff]};background:${SOFT[o.aff]};border-radius:50%;transform:translate(-50%,-50%) rotate(${o.az - 90}deg);`;
+        r.bearingStyle = `position:absolute;left:calc(50% + ${ox.toFixed(1)}px);top:calc(50% + ${oy.toFixed(1)}px);width:${((kmax + 1.5) * K).toFixed(0)}px;height:0;border-top:1px dashed ${INK[o.aff]};opacity:${satellite ? 0.9 : 0.7};transform-origin:0 0;transform:rotate(${o.az - 90}deg);`;
+        r.ellipseStyle = at(mx, my) + `width:${len.toFixed(0)}px;height:${wid.toFixed(0)}px;box-sizing:border-box;border:1px dashed ${INK[o.aff]};background:${SOFT[o.aff]};border-radius:50%;transform:translate(-50%,-50%) rotate(${o.az - 90}deg);`;
       }
       return r;
     });
@@ -795,20 +954,25 @@ class Component extends DCLogic {
     const sel = selected ? byId[selected] : null;
     const cardOn = !!sel && cardOpen;
     const fmt = (n) => String(n).replace('.', ',');
-    let gen = { title: '', sub: '', facts: [], fillD: '', strokeD: '', fill: '', opacity: 1 };
+    let gen = { title: '', sub: '', facts: [], fillD: '', strokeD: '', fill: '', opacity: 1, glyphF: '', glyphS: '' };
+    const WHERE = { sub: ' · під водою', air: ' · у повітрі', ground: ' · на суші' };
     if (sel) {
       const warn = 'display:flex;flex-direction:column;gap:1px;padding:5px 8px;border-radius:6px;border:1px solid #E8B4B4;background:#FDF1F0;';
       const ok = 'display:flex;flex-direction:column;gap:1px;padding:5px 8px;border-radius:6px;border:1px solid #D6DAD2;background:#FFFFFF;';
       const facts = [
         ['Положення', `${fmt(sel.km.toFixed(1))} км · аз. ${Math.round(sel.az)}°`, false],
         ['Рух', sel.kn ? `курс ${sel.hdg}° · ${sel.kn} вуз.` : 'нерухома', false],
-        sel.fr === 'sub' ? ['Глибина', sel.depth, false] : ['AIS', sel.ais ? 'є, збігається з треком' : 'немає сигналу', !sel.ais],
+        sel.fr === 'sub' ? ['Глибина', sel.depth, false]
+          : sel.fr === 'air' ? ['Висота', sel.alt != null ? `${sel.alt} м` : 'невідома', false]
+            : sel.fr === 'ground' ? ['Середовище', 'суходіл', false]
+              : ['AIS', sel.ais ? 'є, збігається з треком' : 'немає сигналу', !sel.ais],
         ['Джерело', sel.fr === 'sub' ? 'ГАС, активний режим' : 'берегова РЛС', false],
       ];
       gen = {
         ...frameOf(sel.fr, sel.aff),
+        ...(ALWAYS_GLYPH[sel.fr] ? glyphOf(sel.kind) : { glyphF: '', glyphS: '' }),
         title: `${sel.id} · ${sel.type}`,
-        sub: `${AFF_LABEL[sel.aff]}${sel.fr === 'sub' ? ' · під водою' : ''}`,
+        sub: `${AFF_LABEL[sel.aff]}${WHERE[sel.fr] ?? ''}`,
         facts: facts.map(([label, value, bad]) => ({ label, value, boxStyle: bad ? warn : ok })),
       };
     }
@@ -852,7 +1016,7 @@ class Component extends DCLogic {
           .slice(0, 8)
       : [];
     const suggestions = matches.map(({ o }) => ({
-      label: `${o.id} · ${o.type}${o.fr === 'sub' ? ' · під водою' : ''}`,
+      label: `${o.id} · ${o.type}${WHERE[o.fr] ?? ''}`,
       pick: () => focusOn(o.id),
     }));
     const onQuery = (e) => set({ query: e.target.value });
@@ -868,7 +1032,9 @@ class Component extends DCLogic {
     // --- Панелі, перемикачі, кнопки ----------------------------------------------------------
     const btn = (on) =>
       `display:flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;font:500 14px 'IBM Plex Sans',sans-serif;border-radius:6px;${on ? 'color:#0E3A63;background:#DCE8F4;border:1px solid #9DBFE0;' : 'color:#1C2328;background:#FFFFFF;border:1px solid #C9CEC6;'}`;
-    const togglePanel = (name) => set({ panel: panel === name ? null : name });
+    // Панель і картка обʼєкта стоять ліворуч і перекривались би: відкриття панелі згортає картку
+    // (ціль лишається виділеною на карті), а відкриття картки закриває панель.
+    const togglePanel = (name) => set(panel === name ? { panel: null } : { panel: name, cardOpen: false });
     const panelButtons = [['layers', 'Шари'], ['events', 'Події'], ['help', 'Довідка']].map(([id, label]) => ({
       label,
       expanded: panel === id ? 'true' : 'false',
@@ -880,7 +1046,7 @@ class Component extends DCLogic {
     }));
     const toggleSub = () => set({ subOn: !subOn });
     const LAYER_ROWS = [
-      ['basemap', 'Суходіл і глибини', 'відтінки висот і глибин, назви місць'],
+      ['basemap', 'Підкладка', 'схема, рельєф або супутник — перемикач праворуч на карті'],
       ['zones', 'Зони й порт', 'зона обмеження, обʼєкт охорони'],
       ['rings', 'Кільця дальності', '5 / 10 / 15 км від РЛС'],
       ['fairway', 'Фарватер', 'коридор до порту'],
@@ -888,6 +1054,8 @@ class Component extends DCLogic {
       ['trails', 'Сліди руху', 'до 10 попередніх точок'],
       ['labels', 'Підписи цілей', 'противник і нові підписані завжди'],
       ['neutral', 'Цивільні судна', 'нейтральні цілі'],
+      ['air', 'Повітряні цілі', 'літаки, гелікоптери, БпЛА'],
+      ['ground', 'Наземні цілі', 'техніка на суші'],
     ];
     const layerRows = [
       ...LAYER_ROWS.map(([k, name, hint]) => ({ name, hint, on: lay[k], toggle: () => set({ layers: { ...lay, [k]: !lay[k] } }) })),
@@ -900,9 +1068,11 @@ class Component extends DCLogic {
       style: chip(helpTab === id),
       pick: () => set({ helpTab: id }),
     }));
-    const signGroups = [['surface', 'Надводні'], ['sub', 'Підводні']].map(([fr, title]) => ({
+    const signGroups = [['surface', 'Надводні'], ['sub', 'Підводні'], ['air', 'Повітряні'], ['ground', 'Наземні']].map(([fr, title]) => ({
       title,
-      items: ['friend', 'hostile', 'unknown', 'neutral'].map((aff) => ({ ...frameOf(fr, aff), label: AFF_LABEL[aff] })),
+      items: ['friend', 'hostile', 'unknown', 'neutral'].map((aff) => ({
+        ...frameOf(fr, aff), ...(SIGN_SAMPLE[fr] ? glyphOf(SIGN_SAMPLE[fr]) : { glyphF: '', glyphS: '' }), label: AFF_LABEL[aff],
+      })),
     }));
 
     const sections = {
@@ -916,14 +1086,10 @@ class Component extends DCLogic {
         ['wind', 'Вітер'], ['waves', 'Хвилювання'],
       ] },
       signals: { label: 'Сигнали', tabs: [
-        ['subBtr', 'Пеленги BTR'], ['subDepth', 'Розріз контакту'], ['signal', 'Спектрограма'],
-      ] },
-      diagnostics: { label: 'Стан даних', tabs: [
-        ['freshness', 'Свіжість треків'], ['frameInterval', 'Інтервал кадрів'],
-        ['interruptions', 'Перерви потоку'], ['events', 'Журнал подій'],
+        ['subBtr', 'Пеленги BTR'],
       ] },
     };
-    const section = st.analyticsSection || 'overview';
+    const section = sections[st.analyticsSection] ? st.analyticsSection : 'overview';
     const allowed = sections[section].tabs;
     const rememberedTab = st.analyticsTabs?.[section];
     const tab = allowed.some(([id]) => id === rememberedTab) ? rememberedTab : allowed[0][0];
@@ -943,7 +1109,6 @@ class Component extends DCLogic {
     const overviewCounts = [['hostile', 'Противник'], ['unknown', 'Невідомі'], ['friend', 'Свої']]
       .map(([aff, label]) => ({ label, count: shown.filter((object) => object.aff === aff).length }));
 
-    const subThreats = SUB.filter((o) => o.aff === 'hostile' || o.aff === 'unknown').length;
     const scaleKm = [1, 2, 5, 10, 20, 30].find((k) => k * K >= 60 && k * K <= 160) || 5;
     const time = feed?.time?.slice(11, 19) ?? '--:--:--';
     const threat = feed?.threat;
@@ -991,21 +1156,22 @@ class Component extends DCLogic {
 
     return {
       geo,
+      tiles,
+      schemeOn: scheme || !lay.basemap,
+      basemapModes,
+      hasAttribution: Boolean(tileSource && lay.basemap),
+      attribution: tileSource?.attribution ?? '',
       zonePaths,
       analyticsChart: feed?.chart(tab) ?? window.seaEmptyChart,
       analyticsTitle: allowed.find(([id]) => id === tab)?.[1] ?? 'Аналітика',
       analyticsModes,
       showOverviewCounts: section === 'overview',
       showEnvironmentNote: section === 'environment',
-      showDiagnosticsNote: section === 'diagnostics' || (section === 'signals' && tab !== 'subBtr'),
-      diagnosticsNote: section === 'signals'
-        ? 'Виберіть об’єкт на карті. Для розрізу потрібен підводний контакт.'
-        : tab === 'frameInterval' || tab === 'interruptions'
-          ? 'Інтервал вимірюється між надходженнями кадрів. Пауза не враховується.'
-          : tab === 'events' ? 'Надійшло подій за поточне підключення. Записи доступні в панелі «Події».'
-            : 'Час від останнього отриманого оновлення кожного треку.',
       overviewCounts,
       signalChart: feed?.chart("signal") ?? window.seaEmptyChart,
+      // Розріз контакту: лише для підводної цілі з відомою глибиною.
+      hasDepthChart: !!sel && sel.fr === 'sub' && !!sel.depthRange,
+      depthChart: sel?.fr === 'sub' && sel.depthRange ? feed?.chart('subDepth') ?? window.seaEmptyChart : window.seaEmptyChart,
       setLayer: (el) => {
         this.layer = el;
       },
@@ -1018,6 +1184,7 @@ class Component extends DCLogic {
       analyticsOpen,
       // правий край карти: стрілка півночі, масштаб, легенда лишаються під панеллю «Аналітика»
       rightPx: 12,
+      workspaceClass: analyticsOpen ? 'demo-workspace analytics-open' : 'demo-workspace',
       rightPx2: 60,
       analyticsExpanded: analyticsOpen ? 'true' : 'false',
       toggleAnalytics: () => set({ analytics: !analyticsOpen }),
@@ -1033,17 +1200,11 @@ class Component extends DCLogic {
       hasSuggestions: suggestions.length > 0,
       notFound: !!q && suggestions.length === 0,
       subOn,
-      subChecked: subOn ? 'true' : 'false',
       toggleSub,
-      switchStyle: `display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px 0 8px;font:500 14px 'IBM Plex Sans',sans-serif;border-radius:6px;${subOn ? 'color:#0E3A63;background:#DCE8F4;border:1px solid #9DBFE0;' : 'color:#1C2328;background:#FFFFFF;border:1px solid #C9CEC6;'}`,
-      trackStyle: `position:relative;width:34px;height:20px;flex:none;border-radius:10px;transition:background 0.15s;${subOn ? 'background:#1F6FB0;' : 'background:#B9BFB7;'}`,
-      knobStyle: `position:absolute;top:2px;left:${subOn ? 16 : 2}px;width:16px;height:16px;border-radius:50%;background:#FFFFFF;box-shadow:0 1px 2px rgba(28,35,40,0.3);transition:left 0.15s;`,
-      subThreats: String(subThreats),
-      subCountStyle: `min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;font:600 11px/18px 'IBM Plex Mono',monospace;text-align:center;${subOn ? 'color:#FFFFFF;background:#C62828;' : 'color:#3D464D;background:#E6E9E3;'}`,
       paused,
       pausedStr: paused ? 'true' : 'false',
       togglePause: () => feed?.togglePause(),
-      liveText: `${paused ? 'Пауза' : feed?.status ?? 'Підключення…'} · ${time}`,
+      liveText: paused ? `Пауза · ${time}` : feed?.status ? `${feed.status} · ${time}` : feed ? time : `Підключення… · ${time}`,
       liveStyle: `display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;font:500 13px 'IBM Plex Mono',monospace;border-radius:6px;${paused ? 'color:#7A4F00;background:#FBF1DC;border:1px solid #E8C983;' : 'color:#1C2328;background:#FFFFFF;border:1px solid #C9CEC6;'}`,
       liveDotStyle: `width:8px;height:8px;border-radius:50%;background:${paused ? '#C27A00' : '#2F9E5B'};`,
       zoomIn: () => set({ zoom: Math.min(ZOOMS.length - 1, zi + 1) }),

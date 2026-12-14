@@ -138,11 +138,11 @@
 
   window.seaEmptyChart = empty;
 
-  function series(points, xTitle, yTitle, { depth = false, color = '#237595', limit } = {}) {
+  function series(points, xTitle, yTitle, { depth = false, color = '#237595' } = {}) {
     if (!points.length) return empty;
     const [xMin, xMax] = [points[0][0], Math.max(points[0][0] + 1, points.at(-1)[0])];
     const yMin = Math.min(0, ...points.map(([, value]) => value));
-    const yMax = Math.max(yMin + 0.1, ...points.map(([, value]) => value), limit ?? 0);
+    const yMax = Math.max(yMin + 0.1, ...points.map(([, value]) => value));
     const xAt = (x) => 45 + (x - xMin) / (xMax - xMin) * 252;
     const yAt = (y) => depth ? 28 + (y - yMin) / (yMax - yMin) * 158 : 186 - (y - yMin) / (yMax - yMin) * 158;
     const grid = Array.from({ length: 5 }, (_, index) => {
@@ -158,10 +158,7 @@
     const trace = dots.length === 1
       ? point(xAt(points[0][0]), yAt(points[0][1]), color)
       : `<polyline points="${dots.join(' ')}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>`;
-    const threshold = limit === undefined ? '' :
-      `<path d="M45 ${yAt(limit)}H297" stroke="#a66b0d" stroke-dasharray="4 3"/>`
-      + label(294, yAt(limit) - 5, 'поріг 2 с', 'end');
-    return wrap(rect(45, 28, 252, 158, depth ? '#e7f3f6' : '#f4f8fa') + grid + area + threshold + trace
+    return wrap(rect(45, 28, 252, 158, depth ? '#e7f3f6' : '#f4f8fa') + grid + area + trace
       + label(45, 16, yTitle, 'start', true) + label(171, 226, xTitle, 'middle', true));
   }
 
@@ -203,29 +200,6 @@
         return series(rows.map(([hour, , wind]) => [hour, wind]), 'Година сценарію', 'Швидкість вітру, м/с');
       case 'waves':
         return series(rows.map(([hour, , , waves]) => [hour, waves]), 'Година сценарію', 'Висота хвиль, м');
-      case 'freshness': {
-        const bins = [['до 1 с', 0], ['1–3 с', 0], ['3–10 с', 0], ['10 с і більше', 0]];
-        const now = performance.now();
-        for (const { received = now } of feed.tracks.values()) {
-          const age = (now - received) / 1000;
-          bins[age < 1 ? 0 : age < 3 ? 1 : age < 10 ? 2 : 3][1]++;
-        }
-        return tracks.length ? bars(bins) : empty;
-      }
-      case 'frameInterval':
-        return series(frames.flatMap(({ interval }, index) => interval === null ? [] : [[index + 1, interval]]),
-          'Кадр у поточному вікні', 'Інтервал між кадрами, с', { limit: 2 });
-      case 'interruptions': {
-        let total = 0;
-        return series(frames.map(({ interval }, index) => [index + 1, total += Number(interval > 2)]),
-          'Кадр у поточному вікні', 'Кількість пропусків', { color: '#a66b0d' });
-      }
-      case 'events': {
-        const labels = { new: 'Поява', info: 'Інформаційні', threat: 'Попередження' };
-        const bins = Object.entries(labels).map(([kind, name]) =>
-          [name, feed.events.filter((event) => event.kind === kind).length]);
-        return feed.events.length ? bars(bins) : empty;
-      }
       default:
         return undefined;
     }
@@ -233,7 +207,8 @@
 
   window.renderSeaChart = (feed, tab) => {
     const tracks = [...feed.tracks.values()].map(({ track }) => track);
-    const surface = tracks.filter((track) => track.layer === 'surface');
+    // Діаграми РЛС: надводні, повітряні й наземні цілі (усе, крім підводних контактів ГАС).
+    const surface = tracks.filter((track) => track.layer !== 'subsurface');
     const sub = tracks.filter((track) => track.layer === 'subsurface');
     const dashboard = dashboardChart(feed, tab, tracks);
     if (dashboard) return dashboard;

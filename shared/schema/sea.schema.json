@@ -34,9 +34,9 @@
       "required": ["id", "layer", "aff", "kind", "kind_label", "lat", "lon", "hdg_deg", "spd_kn", "first_seen", "sensor", "bearing_deg", "range_km", "analysis"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
-        "layer": { "enum": ["surface", "subsurface"] },
+        "layer": { "enum": ["surface", "subsurface", "air", "ground"] },
         "aff": { "enum": ["friend", "hostile", "neutral", "unknown"] },
-        "kind": { "enum": ["warship", "boat", "usv", "small", "patrol", "cargo", "tanker", "fishing", "submarine", "uuv", "mine", "bio"] },
+        "kind": { "enum": ["warship", "boat", "usv", "small", "patrol", "cargo", "tanker", "fishing", "submarine", "uuv", "mine", "bio", "fighter", "helicopter", "uav", "uav_recon", "sam", "truck", "apc", "car"] },
         "kind_label": { "type": "string" },
         "lat": { "type": "number" },
         "lon": { "type": "number" },
@@ -48,6 +48,7 @@
         "range_km": { "type": "number", "minimum": 0 },
         "ais": { "type": "boolean" },
         "depth_m": { "$ref": "#/$defs/Range" },
+        "alt_m": { "type": "number", "minimum": 0, "description": "Висота повітряної цілі, м (лише layer = air)" },
         "range_span_km": { "$ref": "#/$defs/Range" },
         "group": { "type": "string" },
         "analysis": { "$ref": "#/$defs/Analysis" }
@@ -123,7 +124,7 @@
         "t": { "$ref": "#/$defs/Timestamp" },
         "kind": { "enum": ["threat", "new", "info"] },
         "obj": { "type": "string" },
-        "layer": { "enum": ["surface", "subsurface"] },
+        "layer": { "enum": ["surface", "subsurface", "air", "ground"] },
         "text": { "type": "string" }
       },
       "additionalProperties": false

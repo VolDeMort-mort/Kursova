@@ -9,7 +9,7 @@ import json
 import unittest
 from datetime import datetime, timezone
 
-from . import geo, signals
+from . import geo, scenario, signals
 from .simulator import SeaSimulator
 
 START = datetime(2026, 12, 13, 14, 30, 0, tzinfo=timezone.utc)
@@ -27,8 +27,10 @@ class SeaGeneratorTest(unittest.TestCase):
 
     def test_start_matches_mockup(self) -> None:
         ids = {t["id"] for t in self.sim.snapshot()["tracks"]}
-        self.assertEqual(len(ids), 21)
+        self.assertEqual(len(ids), 31)
         self.assertTrue({"H-21", "H-22", "U-40", "U-44", "U-45", "U-46", "N-21", "H-41", "U-50", "U-61", "F-70", "N-80"} <= ids)
+        layers = {t["layer"] for t in self.sim.snapshot()["tracks"]}
+        self.assertEqual(layers, {"surface", "subsurface", "air", "ground"})
 
     def test_clock_runs_with_speed(self) -> None:
         self.assertEqual(self.sim.ts(), "2026-12-13T14:30:00Z")
@@ -36,11 +38,32 @@ class SeaGeneratorTest(unittest.TestCase):
         self.assertEqual(msgs[0]["type"], "delta")
         self.assertEqual(self.sim.ts(), "2026-12-13T14:30:30Z")  # 3 с реального часу × 10
 
-    def test_tracks_stay_at_sea_for_an_hour(self) -> None:
+    def test_tracks_stay_in_their_medium_for_an_hour(self) -> None:
+        """Судна — лише на воді, наземна техніка — лише на суші (не в морі й не в лимані)."""
         for _ in range(360):  # 360 с × 10 = 1 година даних
             delta = self.sim.step(1.0)[0]
             for tr in delta["upsert"]:
-                self.assertFalse(geo.on_land(geo.to_xy(tr["lat"], tr["lon"])), tr["id"])
+                p = geo.to_xy(tr["lat"], tr["lon"])
+                if tr["layer"] in ("surface", "subsurface"):
+                    self.assertFalse(geo.on_land(p), tr["id"])
+                elif tr["layer"] == "ground":
+                    self.assertFalse(geo.is_water(p), tr["id"])
+
+    def test_ground_routes_are_on_land(self) -> None:
+        for route in (scenario.ROUTE_SOUTH, scenario.ROUTE_NORTH, scenario.ROUTE_CONVOY):
+            for a, b in zip(route, route[1:] + route[:1]):
+                for i in range(41):
+                    p = (a[0] + (b[0] - a[0]) * i / 40, a[1] + (b[1] - a[1]) * i / 40)
+                    self.assertTrue(geo.drivable(p, geo.SHORE_MARGIN_KM), p)
+
+    def test_air_targets(self) -> None:
+        f31 = next(t for t in self.sim.snapshot()["tracks"] if t["id"] == "F-31")
+        self.assertEqual((f31["layer"], f31["kind"], f31["alt_m"]), ("air", "fighter", 7000))
+        msgs = self.run_for(360)
+        texts = [m["text"] for m in msgs if m["type"] == "event"]
+        self.assertTrue(any("ударних БпЛА" in t or "БпЛА" in t for t in texts))
+        heli = self.sim.select("F-32")[0]
+        self.assertEqual(heli["type"], "doppler")
 
     def test_new_targets_keep_coming(self) -> None:
         self.run_for(360)
