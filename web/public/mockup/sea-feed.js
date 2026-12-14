@@ -1,6 +1,11 @@
 (() => {
   const formatTime = (value) => new Date(value).toISOString().slice(11, 19);
   const clamp = (value) => Math.max(0, Math.min(1, value));
+  // Застарілий трек: без оновлень щонайменше STALE_AFTER_S секунд. Далі знак тьмяніє
+  // впродовж FADE_S секунд до непрозорості FADE_MIN.
+  const STALE_AFTER_S = 3;
+  const FADE_S = 12;
+  const FADE_MIN = 0.35;
 
   class SeaDemoFeed {
     constructor(onChange) {
@@ -55,6 +60,8 @@
               track,
               from: previous ? this.position(previous, now) : track,
               started: now,
+              received: now,
+              dataTime: message.t,
               history: previous ? [previous.track, ...previous.history].slice(0, 10) : [],
             });
           }
@@ -67,7 +74,7 @@
           this.surfaceHistory = [...(snapshot ? [] : this.surfaceHistory), [...this.tracks.values()]
             .map(({ track }) => track)
             .filter((track) => track.layer !== 'subsurface')  // усе, що бачить РЛС
-            .map(({ bearing_deg, aff }) => ({ bearing_deg, aff }))].slice(-120);
+            .map(({ id, bearing_deg, aff }) => ({ id, bearing_deg, aff }))].slice(-120);  // id — для кліку по «Водоспаду»
           this.ready = true;
           this.status = '';  // на звʼязку: кнопка показує лише час
           break;
@@ -84,7 +91,10 @@
         case 'status':
           if (message.paused && !this.paused) this.pausedAt = now;
           if (!message.paused && this.paused && this.pausedAt !== undefined) {
-            for (const sample of this.tracks.values()) sample.started += now - this.pausedAt;
+            for (const sample of this.tracks.values()) {
+              sample.started += now - this.pausedAt;
+              sample.received += now - this.pausedAt;
+            }
             this.pausedAt = undefined;
           }
           this.paused = message.paused;
@@ -120,6 +130,7 @@
         const { track } = sample;
         const position = this.position(sample, now);
         const age = (Date.parse(this.time) - Date.parse(track.first_seen)) / 1000;
+        const updateAge = Math.max(0, (now - sample.received) / 1000);
         return {
           id: track.id,
           aff: track.aff,
@@ -128,6 +139,11 @@
           fr: { subsurface: 'sub', air: 'air', ground: 'ground' }[track.layer] ?? 'surface',
           alt: track.alt_m,
           az: position.bearing_deg,
+          bearing: track.bearing_deg,
+          updateAge,
+          lastUpdate: formatTime(sample.dataTime),
+          stale: updateAge >= STALE_AFTER_S,
+          freshnessOpacity: 1 - (1 - FADE_MIN) * clamp((updateAge - STALE_AFTER_S) / FADE_S),
           km: position.range_km,
           hdg: track.hdg_deg,
           kn: track.spd_kn,
@@ -164,9 +180,10 @@
       this.socket.close();
     }
 
-    chart(tab) {
-      if (!this.charts.has(tab)) this.charts.set(tab, window.renderSeaChart(this, tab));
-      return this.charts.get(tab);
+    chart(tab, options) {
+      const key = options ? `${tab}:${options.activeSector}` : tab;
+      if (!this.charts.has(key)) this.charts.set(key, window.renderSeaChart(this, tab, options));
+      return this.charts.get(key);
     }
   }
 
