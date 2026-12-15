@@ -21,29 +21,35 @@ body{margin:0}
 .server-chart-card {
   margin: 0;
   padding: 9px;
-  border: 1px solid var(--ui-line);
-  border-radius: 10px;
+  border: 1px solid var(--ui-line-soft);
+  border-radius: 8px;
   background: var(--ui-raised);
 }
 .server-chart-card figcaption {
   padding: 4px 5px 8px;
   color: var(--ui-ink);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   border-bottom: 1px solid var(--ui-line-soft);
 }
 /* Розділи «Аналітики» — суцільний перемикач на темній підкладці; вкладки діаграм — нижче за лінією */
-.analytics-modes {
-  display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:4px; padding:4px;
-  background:var(--ui-bg); border:1px solid var(--ui-line-soft); border-radius:10px;
+.analytics-modes,
+.demo-analytics .chart-tabs {
+  display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px !important;
+  padding: 6px; background: var(--ui-bg); border: 1px solid var(--ui-line-soft); border-radius: 8px;
 }
 .analytics-modes button[aria-pressed="false"] { background:transparent !important; border-color:transparent !important; }
 .analytics-modes button[aria-pressed="false"]:hover { background:var(--ui-hover) !important; }
-.chart-tabs { padding-top:12px; border-top:1px solid var(--ui-line-soft); }
-.analytics-modes button { min-width:0; white-space:normal; }
+.analytics-modes button,
+.demo-analytics .chart-tabs button { min-width: 0; white-space: normal; padding-inline: 6px !important; font-size: var(--text-control) !important; }
 a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
 /* Темна тема «пункт управління»: усі кольори інтерфейсу (не карти) — тут */
 .demo-app {
+  --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --text-body: 16px;
+  --text-control: 15px;
+  --text-meta: 14px;
   --ui-bg: #14202B;
   --ui-panel: #182633;
   --ui-raised: #1F2F3D;
@@ -76,8 +82,8 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
   --tag-new-ink: #FFD98A; --tag-new-bg: rgba(224,168,0,0.2);
   --tag-info-ink: #B4C2CD; --tag-info-bg: rgba(180,194,205,0.14);
   --head-h: 58px;  /* висота ділянок шапки над картою */
-  --aw: clamp(380px, 32vw, 500px); /* ширина «Аналітики»: потрібна і шапці, і карті */
-  --zoom-h: 194px; /* колонка «підкладка / + / − / будиночок»: 4 × 44 + 3 × 6 */
+  --aw: clamp(280px, 24vw, 355px);
+  --map-control-gutter: 68px;
   position: relative;
   min-height: 100vh;
   min-height: 100dvh;
@@ -86,7 +92,7 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
   background: var(--ui-bg);
   color: var(--ui-ink);
   color-scheme: dark;
-  font: 14px 'IBM Plex Sans', system-ui, sans-serif;
+  font: var(--text-body)/1.45 var(--font-ui);
 }
 /* Світла тема: ті самі змінні, інші значення. Перемикач — у панелі «Налаштування» */
 .demo-app.theme-light {
@@ -120,45 +126,57 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
   color-scheme: light;
 }
 /* --aw — ширина панелі «Аналітика»; на широкому екрані панель накладається на карту, а не зсуває її */
-.demo-workspace { position: relative; flex: 1 1 auto; display: flex; min-width: 0; }
+.demo-workspace {
+  --card-preferred-width: 320px;
+  --card-width: min(var(--card-preferred-width), calc(100% - var(--map-control-gutter) - 12px));
+  position: relative; flex: 1 1 auto; display: flex; min-width: 0;
+}
 .demo-map { min-height: max(360px, 100dvh); }
 .demo-analytics {
-  flex: 0 0 clamp(320px, 28vw, 384px);
+  flex: 0 0 var(--aw);
   min-width: 0;
   max-height: max(360px, calc(100dvh - 60px));
   overflow: auto;
 }
 .demo-analytics svg,
 .demo-object-card svg { max-width: 100%; }
-.demo-object-card { max-width: calc(100% - 24px); max-height: 62%; overflow: auto !important; }
-/* Розгорнута картка — угору лише до верхньої панелі з кнопками (12 px відступу); шапка картки не прокручується */
-.demo-object-card.expanded { max-height: calc(100% - var(--head-h) - 24px); }
+.demo-object-card {
+  width: var(--card-width);
+  max-height: calc(100% - var(--head-h) - 24px);
+  overflow: auto !important;
+}
+.demo-card-facts dd { overflow-wrap: anywhere; }
 .demo-card-head { position: sticky; top: 0; z-index: 1; padding: 12px 0 7px; background: var(--ui-panel); }
 .demo-card-head button:hover { background: var(--ui-hover) !important; }
 
 @media (min-width: 761px) {
-  /* «Аналітика» — окрема картка біля правого верхнього кута;
-     донизу — не далі за колонку «підкладка / + / − / будиночок» */
-  .demo-analytics {
-    position: absolute; top: 12px; right: 12px; z-index: 8;
+  .demo-toolbar .head-left {
     width: var(--aw);
-    max-height: calc(100% - var(--zoom-h) - 36px);
-    border-color: var(--ui-line-soft) !important;
-    border-radius: 16px;
-    box-shadow: 0 10px 28px var(--ui-shadow);
+    border-bottom-right-radius: 0;
   }
-  /* елементи карти, які не мають ховатися під панеллю */
-  .analytics-open .map-ctrl { right: calc(var(--aw) + 24px) !important; }
-  /* сповіщення «ЗАГРОЗА» завжди по центру екрана й не зсувається; де перетинається з «Аналітикою» — поверх неї */
+  .demo-analytics {
+    position: absolute; top: var(--head-h); bottom: 0; left: 0; z-index: 8;
+    width: var(--aw);
+    max-height: none;
+    border-color: var(--ui-line-soft) !important;
+    border-radius: 0;
+    box-shadow: 6px 0 24px var(--ui-shadow);
+  }
+  .demo-workspace.analytics-open {
+    --card-width: min(var(--card-preferred-width), calc(100% - var(--aw) - var(--map-control-gutter) - 24px));
+  }
   .demo-alert { z-index: 9; }
+  .analytics-open .demo-alert {
+    left: calc(50% + (var(--aw) + 12px) / 2) !important;
+    width: min(640px, calc(100% - var(--aw) - 36px)) !important;
+    flex-wrap: wrap !important;
+  }
 }
 @media (max-width: 760px) {
   .demo-app { --head-h: 0px; }
   .demo-workspace { flex-direction: column; }
   .demo-map { flex: 0 0 auto !important; min-height: clamp(320px, 57dvh, 640px); }
   .demo-analytics { flex: 0 0 auto; width: auto; max-height: none; }
-  .demo-toolbar input[type="search"] { width: min(240px, 65vw) !important; }
-  .demo-toolbar ul { left: 0 !important; width: min(300px, 84vw) !important; }
   .demo-map section { max-height: calc(100% - 24px) !important; }
   .demo-alert { top: 46px !important; flex-wrap: wrap; }
 }
@@ -207,19 +225,19 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
 .chart-mark { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .chart-mark path { fill: rgba(157,191,224,0.16); stroke: var(--ui-accent-line); stroke-width: 1.5; }
 .chart-list { position: absolute; z-index: 2; }
-.chart-list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 4px 6px; font-size: 12px; font-weight: 600; }
+.chart-list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 4px 6px; font-size: var(--text-meta); font-weight: 600; }
 .chart-list-head button { width: 24px; height: 24px; padding: 0; text-align: center; }
-.chart-list-item { display: flex; align-items: center; gap: 6px; font-size: 12px !important; }
+.chart-list-item { display: flex; align-items: center; gap: 6px; font-size: var(--text-control) !important; }
 .chart-list-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; }
-.chart-hint { margin: 6px 5px 0; color: var(--ui-ink-3); font-size: 11px; }
+.chart-hint { margin: 6px 5px 0; color: var(--ui-ink-2); font-size: var(--text-meta); }
 /* Значення в точці кліку під діаграмою */
 .chart-inspect { cursor: crosshair; }
 .chart-value {
-  margin: 6px 0 0; padding: 7px 8px; border-radius: 6px; font: 12px 'IBM Plex Mono', monospace;
+  margin: 6px 0 0; padding: 7px 8px; border-radius: 6px; font: var(--text-meta)/1.45 var(--font-ui); font-variant-numeric: tabular-nums;
   color: var(--ui-ink); background: var(--ui-raised); border: 1px solid var(--ui-line-soft); overflow-wrap: anywhere;
 }
 /* Сектор «Секторів», підсвічений на карті */
-.sector-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--ui-ink-2); }
+.sector-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: var(--text-meta); color: var(--ui-ink-2); }
 .sector-controls select {
   min-height: 32px; max-width: 100%; padding: 0 6px; font: inherit; color: var(--ui-ink);
   background: var(--ui-raised); border: 1px solid var(--ui-line); border-radius: 6px;
@@ -240,7 +258,7 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
 .status-chip:focus-visible { outline: 2px solid var(--ui-accent-line); outline-offset: 2px; }
 .status-dot { width: 11px; height: 11px; border-radius: 50%; }
 .status-list { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 6; min-width: 200px; }
-.status-empty { padding: 4px 6px; color: var(--ui-ink-3); font-size: 12px; }
+.status-empty { padding: 4px 6px; color: var(--ui-ink-2); font-size: var(--text-meta); }
 /* Шапка — три окремі темні ділянки над картою, між ними видно карту.
    Нижня смужка ділянок показує рівень загрози, на нову загрозу ділянки блимають. */
 .demo-toolbar {
@@ -257,6 +275,72 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
   backdrop-filter: blur(6px);
 }
 .head-left { justify-self: start; flex-wrap: nowrap; border-left: 0; border-radius: 0 0 16px 0; }
+.dock-help { display: flex; flex-direction: column; gap: 12px; font-size: 15px; line-height: 1.4; }
+.help-sign-title { font-size: 15px; font-weight: 600; color: var(--ui-ink); }
+.help-sign-table {
+  overflow: hidden; border: 1px solid var(--ui-line-soft); border-radius: 8px;
+  color: var(--ui-ink); font-size: 14px;
+}
+.help-sign-row { display: grid; grid-template-columns: 58px minmax(0, 1fr) minmax(0, 1fr); }
+.help-sign-row + .help-sign-row { border-top: 1px solid var(--ui-line-soft); }
+.help-sign-row > * { display: flex; align-items: center; min-width: 0; padding: 5px 6px; overflow-wrap: anywhere; }
+.help-sign-head { background: var(--ui-raised); font-weight: 600; }
+.help-sign-row[data-aff="friend"] { --sign-color: var(--dot-friend); }
+.help-sign-row[data-aff="hostile"] { --sign-color: var(--dot-hostile); }
+.help-sign-row[data-aff="unknown"] { --sign-color: var(--dot-unknown); }
+.help-sign-row[data-aff="neutral"] { --sign-color: var(--dot-neutral); }
+.help-sign-sample {
+  justify-content: center;
+  background: color-mix(in srgb, var(--sign-color) 12%, var(--ui-panel));
+}
+.help-sign-type { color: var(--ui-ink-2); }
+.help-notes { display: grid; gap: 12px; color: var(--ui-ink); }
+.dock-section {
+  flex-shrink: 0;
+  overflow: hidden; border: 1px solid var(--ui-line-soft); border-radius: 8px;
+  color: var(--ui-ink); font-size: 15px; line-height: 1.4;
+}
+.dock-section-title { display: block; margin: 0; padding: 8px 10px; background: var(--ui-raised); font-size: 15px; font-weight: 600; }
+.dock-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-top: 1px solid var(--ui-line-soft); }
+.help-note-row { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 8px; align-items: center; }
+.help-note-sample { display: flex; align-items: center; justify-content: center; gap: 3px; }
+.help-note-sample > * { flex: none; }
+.help-note-range { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.help-note-range .help-note-sample { justify-content: flex-start; }
+.settings-row { justify-content: space-between; flex-wrap: wrap; }
+.layer-setting { justify-content: flex-start; cursor: pointer; }
+.layer-setting input { flex: none; }
+.settings-hint { display: block; margin-top: 2px; color: var(--ui-ink-2); font-size: var(--text-meta); }
+.event-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.event-entry {
+  display: grid; gap: 5px; width: 100%; padding: 8px 10px;
+  text-align: left; color: var(--ui-ink); background: var(--ui-raised);
+  border: 1px solid var(--ui-line-soft); border-radius: 8px; cursor: pointer;
+  font: 400 15px/1.45 'IBM Plex Sans', system-ui, sans-serif;
+}
+.event-entry:hover { background: var(--ui-hover); }
+.event-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.event-time { color: var(--ui-ink-2); font-size: var(--text-meta); font-variant-numeric: tabular-nums; }
+.event-text { overflow-wrap: anywhere; }
+.dock-help .help-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.dock-help .help-tabs button { font-size: 15px !important; }
+.toolbar-buttons { display: flex; flex: none; gap: 6px; }
+.dock-search { display: grid; gap: 10px; }
+.dock-search label { display: grid; gap: 5px; font-weight: 600; }
+.dock-search input {
+  width: 100%; height: 44px; box-sizing: border-box;
+  padding: 0 10px; font: inherit; color: var(--ui-ink); background: var(--ui-panel);
+  border: 1px solid var(--ui-accent-line); border-radius: 8px;
+}
+.dock-search-results { display: grid; gap: 4px; list-style: none; padding: 0; margin: 0; }
+.dock-search-results button {
+  box-sizing: border-box; width: 100%; min-height: 40px; padding: 6px 8px;
+  border: 1px solid var(--ui-line-soft); border-radius: 6px;
+  background: var(--ui-raised); color: var(--ui-ink);
+  text-align: left; font: inherit; overflow-wrap: anywhere; cursor: pointer;
+}
+.dock-search-results button:hover { background: var(--ui-hover); }
+.dock-search-status { margin: 0; color: var(--ui-ink-2); }
 .head-mid { justify-self: center; border-radius: 0 0 16px 16px; }
 .bottom-island .status-bar { flex: 0 1 auto; flex-wrap: nowrap; }
 /* нижня ділянка: список під лічильником розкривається вгору */
@@ -271,6 +355,7 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
 @media (prefers-reduced-motion: reduce) { .demo-toolbar.flash .head-island { animation: none; } }
 /* Правий нижній кут карти: колонка керування, ліворуч від неї масштаб, над ним легенда */
 .map-zoom { position: absolute; right: 12px; bottom: 12px; z-index: 4; display: flex; flex-direction: column; gap: 6px; }
+.card-open .map-zoom { right: calc(var(--card-width) + 24px); }
 .map-zoom > button, .basemap-wrap > button { box-shadow: 0 4px 14px var(--ui-shadow); }
 .basemap-wrap { position: relative; }
 .basemap-menu {
@@ -279,6 +364,7 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
   box-shadow: 0 6px 24px var(--ui-shadow);
 }
 .map-scale { right: 68px; }
+.card-open .map-scale { display: none !important; }
 /* Лічильники обстановки — окрема ділянка по центру внизу карти, прилягає до нижнього краю;
    смужка рівня загрози в неї зверху */
 .bottom-island {
@@ -306,7 +392,7 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
 .chart-about {
   position: fixed; z-index: 20; box-sizing: border-box; width: 300px; max-width: calc(100vw - 16px);
   padding: 10px 12px; color: var(--ui-ink); background: var(--ui-raised); border: 1px solid var(--ui-line); border-radius: 8px;
-  box-shadow: 0 6px 24px var(--ui-shadow); font: 400 13px/1.45 'IBM Plex Sans', sans-serif;
+  box-shadow: 0 6px 24px var(--ui-shadow); font: 400 var(--text-meta)/1.45 var(--font-ui);
   pointer-events: none; animation: chart-about-in .15s ease-out;
 }
 .chart-about strong { display: block; margin-bottom: 4px; font-weight: 600; }
@@ -318,31 +404,22 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
 
   <header class="{{headClass}}">
     <div class="head-island head-left">
-      <div style="display: flex; flex-wrap: wrap; gap: 6px">
+      <div class="toolbar-buttons">
         <sc-for list="{{panelButtons}}" as="b" hint-placeholder-count="3">
-          <button type="button" aria-label="{{b.label}}" title="{{b.label}}" aria-expanded="{{b.expanded}}" onClick="{{b.toggle}}" style="{{b.style}}"><sc-if value="{{b.hasIcon}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{b.icon}}"></path></svg></sc-if><sc-if value="{{b.hasText}}"><span>{{b.label}}</span></sc-if></button>
+          <button type="button" aria-label="{{b.label}}" title="{{b.label}}" aria-expanded="{{b.expanded}}" aria-controls="analytics-panel" onClick="{{b.toggle}}" style="{{b.style}}"><sc-if value="{{b.hasIcon}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{b.icon}}"></path></svg></sc-if><sc-if value="{{b.hasText}}"><span>{{b.label}}</span></sc-if></button>
         </sc-for>
-        <button type="button" aria-expanded="{{analyticsExpanded}}" onClick="{{toggleAnalytics}}" style="{{analyticsBtnStyle}}">Аналітика</button>
+        <button type="button" aria-label="Аналітика" title="Аналітика" aria-expanded="{{analyticsExpanded}}" aria-controls="analytics-panel" onClick="{{toggleAnalytics}}" style="{{analyticsBtnStyle}}">
+          <sc-if value="{{analyticsButtonText}}">Аналітика</sc-if>
+          <sc-if value="{{analyticsButtonIcon}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4v16h16M9 15v-4m5 4V7m5 8V9"></path></svg></sc-if>
+        </button>
       </div>
 
-      <div style="position: relative; display: flex; align-items: center; gap: 6px">
-        <button type="button" aria-label="Пошук цілей" aria-expanded="{{searchExpanded}}" onClick="{{toggleSearch}}" style="{{searchBtnStyle}}">
+      <button type="button" aria-label="Пошук об’єктів" title="Пошук" aria-expanded="{{searchExpanded}}" aria-controls="analytics-panel" onClick="{{toggleSearch}}" style="{{searchBtnStyle}}">
+        <sc-if value="{{searchOpen}}">Пошук</sc-if>
+        <sc-if value="{{searchButtonIcon}}">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
-        </button>
-        <sc-if value="{{searchOpen}}" hint-placeholder-val="{{ false }}">
-          <input type="search" aria-label="Номер треку або тип цілі" placeholder="Номер або тип: U-40, БЕК, катер" value="{{query}}" onInput="{{onQuery}}" onKeyDown="{{onSearchKey}}" style="width: 240px; min-height: 40px; box-sizing: border-box; padding: 0 10px; font: 15px 'IBM Plex Sans', sans-serif; color: var(--ui-ink); background: var(--ui-panel); border: 1px solid var(--ui-accent-line); border-radius: 6px">
-          <sc-if value="{{hasSuggestions}}" hint-placeholder-val="{{ false }}">
-            <ul aria-label="Збіги пошуку" style="position: absolute; top: calc(100% + 4px); left: 46px; width: 300px; margin: 0; padding: 4px; list-style: none; background: var(--ui-panel); border: 1px solid var(--ui-line); border-radius: 6px; box-shadow: 0 6px 24px var(--ui-shadow)">
-              <sc-for list="{{suggestions}}" as="s" hint-placeholder-count="3">
-                <li><button type="button" onClick="{{s.pick}}" style="width: 100%; min-height: 36px; padding: 0 8px; text-align: left; font: 13px 'IBM Plex Mono', monospace; color: var(--ui-ink); background: transparent; border: 0; border-radius: 4px">{{s.label}}</button></li>
-              </sc-for>
-            </ul>
-          </sc-if>
-          <sc-if value="{{notFound}}" hint-placeholder-val="{{ false }}">
-            <span aria-live="polite" style="position: absolute; top: calc(100% + 4px); left: 46px; padding: 8px 10px; font-size: 13px; color: var(--ui-bad-ink); background: var(--ui-panel); border: 1px solid var(--ui-bad-line); border-radius: 6px; box-shadow: 0 6px 24px var(--ui-shadow)">Не знайдено</span>
-          </sc-if>
         </sc-if>
-      </div>
+      </button>
     </div>
     <div class="head-island head-mid">
       <button type="button" aria-pressed="{{pausedStr}}" onClick="{{togglePause}}" class="head-clock" style="{{liveStyle}}"><span style="{{liveDotStyle}}"></span>{{liveText}}</button>
@@ -472,11 +549,11 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path></svg>
         </button>
       </div>
-      <div class="map-scale" style="position: absolute; bottom: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding: 4px 6px; font: 11px 'IBM Plex Mono', monospace; color: var(--ui-ink-2); background: var(--ui-glass); border-radius: 4px">
+      <div class="map-scale" style="position: absolute; bottom: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding: 4px 6px; font: 13px/1.35 var(--font-ui); color: var(--ui-ink-2); background: var(--ui-glass); border-radius: 4px">
         <span style="display: flex; gap: 10px"><span title="Північ угорі" style="font-weight: 600; color: var(--ui-ink)">↑ Пн</span><span>{{scaleText}}</span></span>
         <span style="{{scaleBarStyle}}"></span>
         <sc-if value="{{hasAttribution}}" hint-placeholder-val="{{ false }}">
-          <span style="max-width: 260px; font: 9px 'IBM Plex Sans', sans-serif; color: var(--ui-ink-3); text-align: right">{{attribution}}</span>
+          <span style="max-width: 260px; font: 12px/1.35 var(--font-ui); color: var(--ui-ink-2); text-align: right">{{attribution}}</span>
         </sc-if>
       </div>
 
@@ -487,7 +564,7 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
       <sc-if value="{{toastOn}}" hint-placeholder-val="{{ true }}">
         <div class="demo-alert" role="alert" style="position: absolute; top: calc(var(--head-h) + 12px); left: 50%; transform: translateX(-50%); width: min(640px, calc(100% - 24px)); box-sizing: border-box; display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; color: #FFFFFF; background: #B3261E; border-radius: 8px; box-shadow: 0 6px 24px rgba(28,35,40,0.22)">
           <span style="flex: none; padding: 2px 6px; font: 700 11px 'IBM Plex Mono', monospace; letter-spacing: 0.04em; color: #B3261E; background: #FFFFFF; border-radius: 3px">ЗАГРОЗА</span>
-          <span style="flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 1.35">{{toastText}}</span>
+          <span style="flex: 1 1 auto; min-width: 0; font-size: var(--text-control); line-height: 1.45">{{toastText}}</span>
           <button type="button" onClick="{{toastShow}}" style="flex: none; min-height: 32px; padding: 0 10px; font: 600 13px 'IBM Plex Sans', sans-serif; color: #B3261E; background: #FFFFFF; border: 0; border-radius: 5px">Показати</button>
           <button type="button" aria-label="Закрити сповіщення" onClick="{{toastClose}}" style="flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; color: #FFFFFF; background: transparent; border: 0; border-radius: 5px">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
@@ -495,134 +572,26 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
         </div>
       </sc-if>
 
-      <sc-if value="{{panelOpen}}" hint-placeholder-val="{{ false }}">
-        <section aria-label="{{panelTitle}}" style="position: absolute; top: calc(var(--head-h) + 12px); left: 12px; width: 320px; max-width: calc(100% - 24px); max-height: calc(100% - var(--head-h) - 24px); overflow: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 12px; background: var(--ui-panel); border: 1px solid var(--ui-line); border-radius: 8px; box-shadow: 0 6px 24px var(--ui-shadow)">
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
-            <h2 style="margin: 0; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ui-ink-3)">{{panelTitle}}</h2>
-            <button type="button" aria-label="Закрити панель" onClick="{{closePanel}}" style="display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; color: var(--ui-ink-2); background: transparent; border: 0; border-radius: 6px">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
-            </button>
-          </div>
-
-          <sc-if value="{{isLayers}}" hint-placeholder-val="{{ false }}">
-            <div style="display: flex; flex-direction: column; gap: 6px">
-              <span style="font-size: 12px; font-weight: 600; color: var(--ui-ink-2)">Вигляд</span>
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 0 4px">
-                <span style="font-size: 14px">Тема</span>
-                <div role="group" aria-label="Тема інтерфейсу" style="display: flex; gap: 4px">
-                  <sc-for list="{{themeModes}}" as="t" hint-placeholder-count="2">
-                    <button type="button" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button>
-                  </sc-for>
-                </div>
-              </div>
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 4px">
-                <span style="display: flex; flex-direction: column">
-                  <span style="font-size: 14px">Підказки</span>
-                  <span style="font-size: 12px; color: var(--ui-ink-3)">опис діаграми при наведенні</span>
-                </span>
-                <button type="button" aria-pressed="{{tipsPressed}}" onClick="{{toggleTips}}" style="{{tipsStyle}}"><span style="{{tipsDot}}"></span>{{tipsLabel}}</button>
-              </div>
-            </div>
-            <span style="padding-top: 8px; font-size: 12px; font-weight: 600; color: var(--ui-ink-2); border-top: 1px solid var(--ui-line-soft)">Шари</span>
-            <div style="display: flex; flex-direction: column; gap: 2px">
-              <sc-for list="{{layerRows}}" as="l" hint-placeholder-count="8">
-                <label style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; border-radius: 6px; cursor: pointer">
-                  <input type="checkbox" checked="{{l.on}}" onChange="{{l.toggle}}" style="width: 18px; height: 18px; margin: 0; accent-color: var(--ui-check)">
-                  <span style="display: flex; flex-direction: column">
-                    <span style="font-size: 14px">{{l.name}}</span>
-                    <span style="font-size: 12px; color: var(--ui-ink-3)">{{l.hint}}</span>
-                  </span>
-                </label>
-              </sc-for>
-            </div>
-          </sc-if>
-
-          <sc-if value="{{isHelp}}" hint-placeholder-val="{{ false }}">
-            <div role="group" aria-label="Розділ довідки" style="display: flex; gap: 4px">
-              <sc-for list="{{helpTabs}}" as="h" hint-placeholder-count="2">
-                <button type="button" aria-pressed="{{h.pressed}}" onClick="{{h.pick}}" style="{{h.style}}">{{h.label}}</button>
-              </sc-for>
-            </div>
-            <sc-if value="{{helpSigns}}" hint-placeholder-val="{{ true }}">
-              <sc-for list="{{signGroups}}" as="g" hint-placeholder-count="2">
-                <div style="display: flex; flex-direction: column; gap: 4px">
-                  <span style="font-size: 12px; font-weight: 600; color: var(--ui-ink-2)">{{g.title}}</span>
-                  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px">
-                    <sc-for list="{{g.items}}" as="i" hint-placeholder-count="4">
-                      <div style="display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--ui-ink-2); text-align: center">
-                        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="{{i.fillD}}" fill="{{i.fill}}" opacity="{{i.opacity}}"></path><path d="{{i.strokeD}}" fill="none" stroke="#1C2328" stroke-width="1.5" stroke-linejoin="round"></path><path d="{{i.glyphF}}" fill="#0B1A24"></path><path d="{{i.glyphS}}" fill="none" stroke="#0B1A24" stroke-width="1.2" stroke-linecap="round"></path></svg>
-                        {{i.label}}
-                      </div>
-                    </sc-for>
-                  </div>
-                </div>
-              </sc-for>
-              <p style="margin: 0; font-size: 12px; color: var(--ui-ink-3)">На підкладці «Супутник» форми ті самі, але кольори яскравіші, контур білий, а всередині силует типу цілі: корабель, катер, БЕК, судно, підводний човен, НПА, міна.</p>
-              <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ui-ink-2)">
-                <span style="font-size: 12px; font-weight: 600">Позначки</span>
-                <span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; box-sizing: border-box; border: 2px solid #D64545; border-radius: 50%"></span>у зоні обмеження</span>
-                <span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; box-sizing: border-box; border: 2px solid var(--sector-ring); border-radius: 50%; box-shadow: 0 0 0 2px var(--sector-halo)"></span>ціль у вибраному секторі «Секторів»</span>
-                <span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; box-sizing: border-box; border: 1.5px solid var(--ui-ink-2); border-radius: 3px; opacity: 0.4"></span>блідий знак — остання відома позиція, без оновлень 3 с і довше</span>
-                <span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; box-sizing: border-box; border: 2.5px solid #C27A00; border-radius: 50%"></span><span style="padding: 0 3px; font: 700 10px/14px 'IBM Plex Mono', monospace; color: #FFFFFF; background: #C27A00; border-radius: 2px">Н</span>нова ціль</span>
-                <span style="display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 0; border-top: 1.5px solid var(--ui-ink-2)"></span>вектор руху</span>
-                <span style="display: flex; align-items: center; gap: 8px"><span style="width: 20px; height: 20px; background: linear-gradient(#9DBFE0,#9DBFE0) top left/7px 2px no-repeat, linear-gradient(#9DBFE0,#9DBFE0) top left/2px 7px no-repeat, linear-gradient(#9DBFE0,#9DBFE0) top right/7px 2px no-repeat, linear-gradient(#9DBFE0,#9DBFE0) top right/2px 7px no-repeat, linear-gradient(#9DBFE0,#9DBFE0) bottom left/7px 2px no-repeat, linear-gradient(#9DBFE0,#9DBFE0) bottom left/2px 7px no-repeat, linear-gradient(#9DBFE0,#9DBFE0) bottom right/7px 2px no-repeat, linear-gradient(#9DBFE0,#9DBFE0) bottom right/2px 7px no-repeat"></span>вибрана ціль</span>
-                <span style="font-size: 12px; font-weight: 600; margin-top: 4px">Підводний простір</span>
-                <span style="display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="16" height="12" viewBox="0 0 26 20"><path d="M2 3 L13 18 L24 3" fill="none" stroke="currentColor" stroke-width="2"></path></svg>знак відкритий згори</span>
-                <span style="display: flex; align-items: center; gap: 8px"><span style="width: 16px; height: 0; border-top: 1px dashed #FF6B61"></span>пеленг ГАС</span>
-                <span style="display: flex; align-items: center; gap: 8px"><span style="width: 16px; height: 9px; box-sizing: border-box; border: 1px dashed #FF6B61; border-radius: 50%; background: rgba(214,69,69,0.12)"></span>імовірне положення</span>
-                <span style="font-size: 12px; font-weight: 600; margin-top: 4px">Глибини й висоти</span>
-                <span style="display: flex; align-items: center; gap: 6px"><span style="display: flex; height: 12px; border-radius: 2px; overflow: hidden"><span style="width: 18px; background: #E4EFF6"></span><span style="width: 18px; background: #D6E7F1"></span><span style="width: 18px; background: #C8DDEC"></span><span style="width: 18px; background: #B9D3E6"></span><span style="width: 18px; background: #A9C8DD"></span></span>море: 0–5 · 5–10 · 10–20 · 20–30 · понад 30 м</span>
-                <span style="display: flex; align-items: center; gap: 6px"><span style="display: flex; height: 12px; border-radius: 2px; overflow: hidden"><span style="width: 18px; background: #E4EDD6"></span><span style="width: 18px; background: #EEEADA"></span><span style="width: 18px; background: #E3D8BE"></span></span>суша: низовина · плато · понад 50 м</span>
-              </div>
-            </sc-if>
-            <sc-if value="{{helpControls}}" hint-placeholder-val="{{ false }}">
-              <dl style="margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; font-size: 13px">
-                <dt style="font-weight: 600">Клік по знаку</dt><dd style="margin: 0">картка цілі внизу ліворуч: спектрограма, для підводних цілей ще й розріз контакту (глибина й дальність)</dd>
-                <dt style="font-weight: 600">Шестерня</dt><dd style="margin: 0">«Налаштування»: темна чи світла тема, підказки до діаграм і шари — підводні, повітряні й наземні цілі вмикаються окремо</dd>
-                <dt style="font-weight: 600">Знак питання</dt><dd style="margin: 0">ця довідка</dd>
-                <dt style="font-weight: 600">Пошук</dt><dd style="margin: 0">номер або тип, Enter — перейти до цілі</dd>
-                <dt style="font-weight: 600">Лічильники внизу по центру</dt><dd style="margin: 0">противник, невідомі, свої й загрози; клік — список цілей, з нього можна перейти до цілі</dd>
-                <dt style="font-weight: 600">Кольорова смужка на ділянках</dt><dd style="margin: 0">рівень загрози: зелена — загроз немає, жовта — можливе зближення з портом, червона — небезпечне; на нову загрозу ділянки блимають</dd>
-                <dt style="font-weight: 600">Наведення на діаграму</dt><dd style="margin: 0">опис, що вона показує; вмикається й вимикається кнопкою «Підказки» в «Налаштуваннях»</dd>
-                <dt style="font-weight: 600">Клік по діаграмі</dt><dd style="margin: 0">«Аналітика»: точка — показати ціль на карті; сектор, клітинка «Водоспаду» чи рядок «За типами» — список цілей; сектор на «Секторах» ще й підсвічує свої цілі на карті (повторний клік — зняти). Під діаграмою — значення в точці кліку; так само для спектрограми й розрізу контакту в картці цілі</dd>
-                <dt style="font-weight: 600">Подія в списку</dt><dd style="margin: 0">«Аналітика» → «Події»: клік — перейти до цілі на карті</dd>
-                <dt style="font-weight: 600">«Показати» в сповіщенні</dt><dd style="margin: 0">перейти до загрози</dd>
-                <dt style="font-weight: 600">Перетягування</dt><dd style="margin: 0">зсув карти мишею чи пальцем</dd>
-                <dt style="font-weight: 600">Колесо миші, + / −</dt><dd style="margin: 0">масштаб</dd>
-                <dt style="font-weight: 600">Кнопка з шарами</dt><dd style="margin: 0">підкладка карти: схема, рельєф чи супутник (праворуч унизу, над + і −)</dd>
-                <dt style="font-weight: 600">Будиночок</dt><dd style="margin: 0">початковий вигляд</dd>
-                <dt style="font-weight: 600">Час угорі по центру</dt><dd style="margin: 0">пауза і продовження</dd>
-                <dt style="font-weight: 600">Стрілки в картці цілі</dt><dd style="margin: 0">розгорнути картку на всю висоту карти або згорнути назад</dd>
-                <dt style="font-weight: 600">×</dt><dd style="margin: 0">закрити панель, картку чи сповіщення</dd>
-              </dl>
-            </sc-if>
-          </sc-if>
-        </section>
-      </sc-if>
-
       <sc-if value="{{cardOn}}" hint-placeholder-val="{{ true }}">
-        <div class="{{cardClass}}" data-nodrag="1" role="region" aria-label="Картка обʼєкта" style="position: absolute; left: 12px; bottom: 12px; border-radius: 8px; box-shadow: 0 6px 24px var(--ui-shadow); cursor: default">
+        <div class="demo-object-card" data-nodrag="1" role="region" aria-label="Картка обʼєкта" style="position: absolute; right: 12px; bottom: 12px; border-radius: 8px; box-shadow: 0 6px 24px var(--ui-shadow); cursor: default">
 
           <sc-if value="{{isGenCard}}" hint-placeholder-val="{{ false }}">
-            <div style="width: 360px; box-sizing: border-box; display: flex; flex-direction: column; gap: 9px; padding: 0 16px 12px; background: var(--ui-panel)">
+            <div style="width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 9px; padding: 0 12px 12px; background: var(--ui-panel)">
               <div class="demo-card-head" style="display: flex; align-items: center; gap: 8px">
                 <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" style="flex: none"><path d="{{gen.fillD}}" fill="{{gen.fill}}" opacity="{{gen.opacity}}"></path><path d="{{gen.strokeD}}" fill="none" stroke="#1C2328" stroke-width="1.5" stroke-linejoin="round"></path><path d="{{gen.glyphF}}" fill="#0B1A24"></path><path d="{{gen.glyphS}}" fill="none" stroke="#0B1A24" stroke-width="1.2" stroke-linecap="round"></path></svg>
                 <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column">
                   <strong style="font: 600 15px 'IBM Plex Mono', monospace">{{gen.title}}</strong>
-                  <span style="font-size: 12px; color: var(--ui-ink-2)">{{gen.sub}}</span>
+                  <span style="font-size: var(--text-meta); color: var(--ui-ink-2)">{{gen.sub}}</span>
                 </div>
-                <button type="button" aria-label="{{resizeCardLabel}}" title="{{resizeCardLabel}}" aria-pressed="{{cardExpanded}}" onClick="{{toggleCardSize}}" style="flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; color: var(--ui-ink-2); background: transparent; border: 0; border-radius: 6px">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{resizeCardIcon}}"></path></svg>
-                </button>
                 <button type="button" aria-label="Закрити картку" onClick="{{closeCard}}" style="flex: none; "display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; color: var(--ui-ink-2); background: transparent; border: 0; border-radius: 6px">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
                 </button>
               </div>
-              <dl style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px">
+              <dl class="demo-card-facts" style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px">
                 <sc-for list="{{gen.facts}}" as="f" hint-placeholder-count="4">
                   <div style="{{f.boxStyle}}">
-                    <dt style="font-size: 11px; color: var(--ui-ink-3)">{{f.label}}</dt>
-                    <dd style="margin: 0; font: 600 13px 'IBM Plex Mono', monospace">{{f.value}}</dd>
+                    <dt style="font-size: var(--text-meta); color: var(--ui-ink-2)">{{f.label}}</dt>
+                    <dd style="margin: 0; font-size: var(--text-control); font-weight: 600; font-variant-numeric: tabular-nums">{{f.value}}</dd>
                   </div>
                 </sc-for>
               </dl>
@@ -644,78 +613,190 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
       </sc-if>
     </main>
 
-    <sc-if value="{{analyticsOpen}}" hint-placeholder-val="{{ true }}">
-      <aside class="demo-analytics" aria-label="Аналітика" style="box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 12px; background: var(--ui-panel); border: 1px solid var(--ui-line)">
-
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
-          <h2 style="margin: 0; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ui-ink-3)">Аналітика</h2>
-          <button type="button" aria-label="Закрити панель аналітики" onClick="{{toggleAnalytics}}" style="display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; color: var(--ui-ink-2); background: transparent; border: 0; border-radius: 6px">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
-          </button>
-        </div>
-
-        <div class="analytics-modes" role="group" aria-label="Режим аналітики">
-          <sc-for list="{{analyticsModes}}" as="mode">
-            <button type="button" aria-pressed="{{mode.pressed}}" aria-label="{{mode.aria}}" onClick="{{mode.pick}}" style="{{mode.style}}">{{mode.label}}<sc-if value="{{mode.hasBadge}}"><span style="{{mode.badgeStyle}}">{{mode.badge}}</span></sc-if></button>
-          </sc-for>
-        </div>
-        <sc-if value="{{showCharts}}">
-          <div class="chart-tabs" role="group" aria-label="Вид діаграми" style="display: flex; flex-wrap: wrap; gap: 4px">
-            <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
-              <button type="button" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button>
-            </sc-for>
+    <sc-if value="{{dockOpen}}">
+      <aside id="analytics-panel" class="demo-analytics" aria-label="{{dockTitle}}" style="box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 12px; background: var(--ui-panel); border: 1px solid var(--ui-line)">
+        <sc-if value="{{searchOpen}}">
+          <div class="dock-search">
+            <label>Номер треку або тип
+              <input type="search" ref="{{setSearchInput}}" placeholder="Наприклад, F-21 або катер" value="{{query}}" onInput="{{onQuery}}" onKeyDown="{{onSearchKey}}">
+            </label>
+            <p class="dock-search-status" aria-live="polite">{{searchStatus}}</p>
+            <ul class="dock-search-results" aria-label="Об’єкти">
+              <sc-for list="{{suggestions}}" as="s">
+                <li><button type="button" onClick="{{s.pick}}">{{s.label}}</button></li>
+              </sc-for>
+            </ul>
           </div>
-
-          <figure class="server-chart-card" onPointerEnter="{{aboutAnalytics}}" onPointerLeave="{{aboutHide}}">
-            <figcaption>{{analyticsTitle}}</figcaption>
-            <div class="chart-wrap">
-              <div class="chart-hit" onPointerMove="{{chartMove}}" onPointerLeave="{{chartLeave}}" onClick="{{chartClick}}" style="{{chartCursor}}">
-                <img class="{{analyticsChartClass}}" src="{{analyticsChart}}" alt="{{analyticsTitle}}">
-                <sc-for list="{{chartMarks}}" as="m">
-                  <svg class="chart-mark" viewBox="0 0 320 250" aria-hidden="true"><path d="{{m.d}}"></path></svg>
+        </sc-if>
+        <sc-if value="{{isLayers}}" hint-placeholder-val="{{ false }}">
+          <section class="dock-section" aria-label="Вигляд">
+            <h3 class="dock-section-title">Вигляд</h3>
+            <div class="dock-row settings-row">
+              <span>Тема</span>
+              <div role="group" aria-label="Тема інтерфейсу" style="display: flex; gap: 4px">
+                <sc-for list="{{themeModes}}" as="t" hint-placeholder-count="2">
+                  <button type="button" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button>
                 </sc-for>
               </div>
-              <sc-for list="{{chartLists}}" as="p">
-                <div class="demo-cluster-list chart-list" role="group" aria-label="{{p.title}}" style="{{p.position}}">
-                  <div class="chart-list-head"><span>{{p.title}}</span><button type="button" aria-label="Закрити список" onClick="{{p.close}}">×</button></div>
-                  <sc-for list="{{p.items}}" as="it">
-                    <button type="button" class="chart-list-item" onClick="{{it.pick}}"><span class="chart-list-dot" style="{{it.dot}}"></span>{{it.label}}</button>
-                  </sc-for>
+            </div>
+            <div class="dock-row settings-row">
+              <span>
+                Підказки
+                <span class="settings-hint">Опис діаграми при наведенні</span>
+              </span>
+              <button type="button" aria-pressed="{{tipsPressed}}" onClick="{{toggleTips}}" style="{{tipsStyle}}"><span style="{{tipsDot}}"></span>{{tipsLabel}}</button>
+            </div>
+          </section>
+          <section class="dock-section" aria-label="Шари">
+            <h3 class="dock-section-title">Шари</h3>
+            <sc-for list="{{layerRows}}" as="l" hint-placeholder-count="8">
+              <label class="dock-row layer-setting">
+                <input type="checkbox" checked="{{l.on}}" onChange="{{l.toggle}}" style="width: 18px; height: 18px; margin: 0; accent-color: var(--ui-check)">
+                <span style="display: flex; flex-direction: column">
+                  <span>{{l.name}}</span>
+                  <span class="settings-hint">{{l.hint}}</span>
+                </span>
+              </label>
+            </sc-for>
+          </section>
+        </sc-if>
+
+        <sc-if value="{{isHelp}}" hint-placeholder-val="{{ false }}">
+          <div class="dock-help">
+          <div class="help-tabs" role="group" aria-label="Розділ довідки">
+            <sc-for list="{{helpTabs}}" as="h" hint-placeholder-count="2">
+              <button type="button" aria-pressed="{{h.pressed}}" onClick="{{h.pick}}" style="{{h.style}}">{{h.label}}</button>
+            </sc-for>
+          </div>
+          <sc-if value="{{helpSigns}}" hint-placeholder-val="{{ true }}">
+            <div class="help-sign-table" role="table" aria-label="Умовні знаки об’єктів">
+              <div class="help-sign-row help-sign-head" role="row">
+                <span role="columnheader">Знак</span>
+                <span role="columnheader">Підпис</span>
+                <span role="columnheader">Тип</span>
+              </div>
+              <sc-for list="{{signRows}}" as="i" hint-placeholder-count="4">
+                <div class="help-sign-row" role="row" data-aff="{{i.aff}}">
+                  <span class="help-sign-sample" role="cell">
+                    <svg aria-hidden="true" width="34" height="34" viewBox="0 0 26 26"><path d="{{i.fillD}}" fill="{{i.fill}}" opacity="{{i.opacity}}"></path><path d="{{i.strokeD}}" fill="none" stroke="#1C2328" stroke-width="1.5" stroke-linejoin="round"></path><path d="{{i.glyphF}}" fill="#0B1A24"></path><path d="{{i.glyphS}}" fill="none" stroke="#0B1A24" stroke-width="1.2" stroke-linecap="round"></path></svg>
+                  </span>
+                  <span role="cell">{{i.label}}</span>
+                  <span class="help-sign-type" role="cell">{{i.type}}</span>
                 </div>
               </sc-for>
             </div>
-            <sc-if value="{{hasAnalyticsValue}}"><p class="chart-value" aria-live="polite">{{analyticsValue}}</p></sc-if>
-            <sc-if value="{{sectorControls}}">
-              <div class="sector-controls">
-                <label>Сектор на карті <select value="{{sectorValue}}" onChange="{{changeSector}}">
-                  <option value="">без підсвічування</option>
-                  <sc-for list="{{sectorOptions}}" as="option"><option value="{{option.id}}">{{option.name}}</option></sc-for>
-                </select></label>
-                <span aria-live="polite">{{sectorSummary}}</span>
-              </div>
-            </sc-if>
-            <sc-if value="{{hasChartHint}}">
-              <p class="chart-hint">{{chartHint}}</p>
-            </sc-if>
-          </figure>
-        </sc-if>
-        <sc-if value="{{showEvents}}">
-          <div class="chart-tabs" role="group" aria-label="Вид подій" style="display: flex; flex-wrap: wrap; gap: 4px">
-            <sc-for list="{{evFilters}}" as="f" hint-placeholder-count="4">
-              <button type="button" aria-pressed="{{f.pressed}}" onClick="{{f.pick}}" style="{{f.style}}">{{f.label}}</button>
-            </sc-for>
+            <div class="help-notes">
+              <section class="dock-section">
+                <h3 class="dock-section-title">Позначки</h3>
+                <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><span style="width: 18px; height: 18px; box-sizing: border-box; border: 2px solid #D64545; border-radius: 50%"></span></span><span>у зоні обмеження</span></div>
+                <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><span style="width: 18px; height: 18px; box-sizing: border-box; border: 2px solid var(--sector-ring); border-radius: 50%; box-shadow: 0 0 0 2px var(--sector-halo)"></span></span><span>ціль у вибраному секторі «Секторів»</span></div>
+                <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><span style="width: 18px; height: 18px; box-sizing: border-box; border: 1.5px solid var(--ui-ink-2); border-radius: 3px; opacity: 0.4"></span></span><span>блідий знак — остання відома позиція, без оновлень 3 с і довше</span></div>
+                <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><span style="width: 18px; height: 18px; box-sizing: border-box; border: 2.5px solid #C27A00; border-radius: 50%"></span><span style="padding: 0 3px; font: 700 10px/14px 'IBM Plex Mono', monospace; color: #FFFFFF; background: #C27A00; border-radius: 2px">Н</span></span><span>нова ціль</span></div>
+                <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><span style="width: 22px; height: 0; border-top: 1.5px solid var(--ui-ink-2)"></span></span><span>вектор руху</span></div>
+                <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><span style="width: 20px; height: 20px; background: linear-gradient(#9DBFE0,#9DBFE0) top left/7px 2px no-repeat, linear-gradient(#9DBFE0,#9DBFE0) top left/2px 7px no-repeat, linear-gradient(#9DBFE0,#9DBFE0) top right/7px 2px no-repeat, linear-gradient(#9DBFE0,#9DBFE0) top right/2px 7px no-repeat, linear-gradient(#9DBFE0,#9DBFE0) bottom left/7px 2px no-repeat, linear-gradient(#9DBFE0,#9DBFE0) bottom left/2px 7px no-repeat, linear-gradient(#9DBFE0,#9DBFE0) bottom right/7px 2px no-repeat, linear-gradient(#9DBFE0,#9DBFE0) bottom right/2px 7px no-repeat"></span></span><span>вибрана ціль</span></div>
+              </section>
+              <section class="dock-section">
+                <h3 class="dock-section-title">Підводний простір</h3>
+                <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><svg aria-hidden="true" width="16" height="12" viewBox="0 0 26 20"><path d="M2 3 L13 18 L24 3" fill="none" stroke="currentColor" stroke-width="2"></path></svg></span><span>знак відкритий згори</span></div>
+                <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><span style="width: 16px; height: 0; border-top: 1px dashed #FF6B61"></span></span><span>пеленг ГАС</span></div>
+                <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><span style="width: 16px; height: 9px; box-sizing: border-box; border: 1px dashed #FF6B61; border-radius: 50%; background: rgba(214,69,69,0.12)"></span></span><span>імовірне положення</span></div>
+              </section>
+              <section class="dock-section">
+                <h3 class="dock-section-title">Глибини й висоти</h3>
+                <div class="dock-row help-note-row help-note-range"><span class="help-note-sample" aria-hidden="true"><span style="display: flex; height: 12px; border-radius: 2px; overflow: hidden"><span style="width: 18px; background: #E4EFF6"></span><span style="width: 18px; background: #D6E7F1"></span><span style="width: 18px; background: #C8DDEC"></span><span style="width: 18px; background: #B9D3E6"></span><span style="width: 18px; background: #A9C8DD"></span></span></span><span>море: 0–5 · 5–10 · 10–20 · 20–30 · понад 30 м</span></div>
+                <div class="dock-row help-note-row help-note-range"><span class="help-note-sample" aria-hidden="true"><span style="display: flex; height: 12px; border-radius: 2px; overflow: hidden"><span style="width: 18px; background: #E4EDD6"></span><span style="width: 18px; background: #EEEADA"></span><span style="width: 18px; background: #E3D8BE"></span></span></span><span>суша: низовина · плато · понад 50 м</span></div>
+              </section>
+            </div>
+          </sc-if>
+          <sc-if value="{{helpControls}}" hint-placeholder-val="{{ false }}">
+            <dl style="margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px">
+              <dt style="font-weight: 600">Клік по знаку</dt><dd style="margin: 0">картка цілі внизу праворуч: спектрограма, для підводних цілей ще й розріз контакту (глибина й дальність)</dd>
+              <dt style="font-weight: 600">Шестерня</dt><dd style="margin: 0">«Налаштування»: темна чи світла тема, підказки до діаграм і шари — підводні, повітряні й наземні цілі вмикаються окремо</dd>
+              <dt style="font-weight: 600">Знак питання</dt><dd style="margin: 0">ця довідка</dd>
+              <dt style="font-weight: 600">Пошук</dt><dd style="margin: 0">номер або тип, Enter — перейти до цілі</dd>
+              <dt style="font-weight: 600">Лічильники внизу по центру</dt><dd style="margin: 0">противник, невідомі, свої й загрози; клік — список цілей, з нього можна перейти до цілі</dd>
+              <dt style="font-weight: 600">Кольорова смужка на ділянках</dt><dd style="margin: 0">рівень загрози: зелена — загроз немає, жовта — можливе зближення з портом, червона — небезпечне; на нову загрозу ділянки блимають</dd>
+              <dt style="font-weight: 600">Наведення на діаграму</dt><dd style="margin: 0">опис, що вона показує; вмикається й вимикається кнопкою «Підказки» в «Налаштуваннях»</dd>
+              <dt style="font-weight: 600">Клік по діаграмі</dt><dd style="margin: 0">«Аналітика»: точка — показати ціль на карті; сектор, клітинка «Водоспаду» чи рядок «За типами» — список цілей; сектор на «Секторах» ще й підсвічує свої цілі на карті (повторний клік — зняти). Під діаграмою — значення в точці кліку; так само для спектрограми й розрізу контакту в картці цілі</dd>
+              <dt style="font-weight: 600">Подія в списку</dt><dd style="margin: 0">«Аналітика» → «Події»: клік — перейти до цілі на карті</dd>
+              <dt style="font-weight: 600">«Показати» в сповіщенні</dt><dd style="margin: 0">перейти до загрози</dd>
+              <dt style="font-weight: 600">Перетягування</dt><dd style="margin: 0">зсув карти мишею чи пальцем</dd>
+              <dt style="font-weight: 600">Колесо миші, + / −</dt><dd style="margin: 0">масштаб</dd>
+              <dt style="font-weight: 600">Кнопка з шарами</dt><dd style="margin: 0">підкладка карти: схема, рельєф чи супутник (праворуч унизу, над + і −)</dd>
+              <dt style="font-weight: 600">Будиночок</dt><dd style="margin: 0">початковий вигляд</dd>
+              <dt style="font-weight: 600">Час угорі по центру</dt><dd style="margin: 0">пауза і продовження</dd>
+              <dt style="font-weight: 600">Кнопка в меню</dt><dd style="margin: 0">повторне натискання закриває відкриту панель</dd>
+              <dt style="font-weight: 600">×</dt><dd style="margin: 0">закрити картку чи сповіщення</dd>
+            </dl>
+          </sc-if>
           </div>
-          <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px">
-            <sc-for list="{{eventRows}}" as="e" hint-placeholder-count="6">
-              <li>
-                <button type="button" title="Показати ціль на карті" onClick="{{e.pick}}" style="display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: baseline; gap: 8px; width: 100%; padding: 6px; text-align: left; color: var(--ui-ink); background: transparent; border: 0; border-radius: 4px">
-                  <span style="font: 12px 'IBM Plex Mono', monospace; color: var(--ui-ink-3)">{{e.t}}</span>
-                  <span style="{{e.tagStyle}}">{{e.tag}}</span>
-                  <span style="font-size: 13px">{{e.text}}</span>
-                </button>
-              </li>
-            </sc-for>
-          </ul>
+        </sc-if>
+        <sc-if value="{{analyticsOpen}}">
+            <div class="analytics-modes" role="group" aria-label="Режим аналітики">
+              <sc-for list="{{analyticsModes}}" as="mode">
+                <button type="button" aria-pressed="{{mode.pressed}}" aria-label="{{mode.aria}}" onClick="{{mode.pick}}" style="{{mode.style}}">{{mode.label}}<sc-if value="{{mode.hasBadge}}"><span style="{{mode.badgeStyle}}">{{mode.badge}}</span></sc-if></button>
+              </sc-for>
+            </div>
+            <sc-if value="{{showCharts}}">
+              <div class="chart-tabs" role="group" aria-label="Вид діаграми" style="display: flex; flex-wrap: wrap; gap: 4px">
+                <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+                  <button type="button" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button>
+                </sc-for>
+              </div>
+
+              <figure class="server-chart-card" onPointerEnter="{{aboutAnalytics}}" onPointerLeave="{{aboutHide}}">
+                <figcaption>{{analyticsTitle}}</figcaption>
+                <div class="chart-wrap">
+                  <div class="chart-hit" onPointerMove="{{chartMove}}" onPointerLeave="{{chartLeave}}" onClick="{{chartClick}}" style="{{chartCursor}}">
+                    <img class="{{analyticsChartClass}}" src="{{analyticsChart}}" alt="{{analyticsTitle}}">
+                    <sc-for list="{{chartMarks}}" as="m">
+                      <svg class="chart-mark" viewBox="0 0 320 250" aria-hidden="true"><path d="{{m.d}}"></path></svg>
+                    </sc-for>
+                  </div>
+                  <sc-for list="{{chartLists}}" as="p">
+                    <div class="demo-cluster-list chart-list" role="group" aria-label="{{p.title}}" style="{{p.position}}">
+                      <div class="chart-list-head"><span>{{p.title}}</span><button type="button" aria-label="Закрити список" onClick="{{p.close}}">×</button></div>
+                      <sc-for list="{{p.items}}" as="it">
+                        <button type="button" class="chart-list-item" onClick="{{it.pick}}"><span class="chart-list-dot" style="{{it.dot}}"></span>{{it.label}}</button>
+                      </sc-for>
+                    </div>
+                  </sc-for>
+                </div>
+                <sc-if value="{{hasAnalyticsValue}}"><p class="chart-value" aria-live="polite">{{analyticsValue}}</p></sc-if>
+                <sc-if value="{{sectorControls}}">
+                  <div class="sector-controls">
+                    <label>Сектор на карті <select value="{{sectorValue}}" onChange="{{changeSector}}">
+                      <option value="">без підсвічування</option>
+                      <sc-for list="{{sectorOptions}}" as="option"><option value="{{option.id}}">{{option.name}}</option></sc-for>
+                    </select></label>
+                    <span aria-live="polite">{{sectorSummary}}</span>
+                  </div>
+                </sc-if>
+                <sc-if value="{{hasChartHint}}">
+                  <p class="chart-hint">{{chartHint}}</p>
+                </sc-if>
+              </figure>
+            </sc-if>
+            <sc-if value="{{showEvents}}">
+              <div class="chart-tabs" role="group" aria-label="Вид подій" style="display: flex; flex-wrap: wrap; gap: 4px">
+                <sc-for list="{{evFilters}}" as="f" hint-placeholder-count="4">
+                  <button type="button" aria-pressed="{{f.pressed}}" onClick="{{f.pick}}" style="{{f.style}}">{{f.label}}</button>
+                </sc-for>
+              </div>
+              <ul class="event-list">
+                <sc-for list="{{eventRows}}" as="e" hint-placeholder-count="6">
+                  <li>
+                    <button type="button" class="event-entry" title="Показати ціль на карті" onClick="{{e.pick}}">
+                      <span class="event-meta">
+                        <span class="event-time">{{e.t}}</span>
+                        <span style="{{e.tagStyle}}">{{e.tag}}</span>
+                      </span>
+                      <span class="event-text">{{e.text}}</span>
+                    </button>
+                  </li>
+                </sc-for>
+              </ul>
+            </sc-if>
         </sc-if>
       </aside>
     </sc-if>
@@ -868,7 +949,8 @@ class Component extends DCLogic {
     const panel = st.panel || null;
     const theme = st.theme ?? savedTheme();
     if (window.setSeaChartTheme?.(theme)) this.seaFeed?.charts?.clear();
-    const analyticsOpen = st.analytics ?? true;
+    const analyticsOpen = !panel && (st.analytics ?? true);
+    const dockOpen = !!panel || analyticsOpen;
     // Підсвічений сектор «Секторів»: діє, поки ця діаграма відкрита в «Аналітиці».
     const activeSector = analyticsOpen && (st.analyticsSection ?? 'overview') === 'overview'
       && st.analyticsTabs?.overview === 'seaThreat' && Number.isInteger(st.sectorIndex) ? st.sectorIndex : null;
@@ -893,7 +975,7 @@ class Component extends DCLogic {
       at(x, y) + `width:${(2 * r * K).toFixed(1)}px;height:${(2 * r * K).toFixed(1)}px;transform:translate(-50%,-50%);box-sizing:border-box;border-radius:50%;` + extra;
     const blob = (x, y, w, h, radius, extra) =>
       at(x, y) + `width:${(w * K).toFixed(1)}px;height:${(h * K).toFixed(1)}px;transform:translate(-50%,-50%);border-radius:${radius};` + extra;
-    const mono = "font:600 11px 'IBM Plex Mono',monospace;white-space:nowrap;";
+    const mono = "font:600 13px/1.35 var(--font-ui);white-space:nowrap;";
 
     // --- Підкладка: узбережжя Одеси (стилізоване), глибини, кільця, фарватер, зони -------------
     // Координати в км від РЛС у порту: x — на схід, y — на північ.
@@ -995,8 +1077,8 @@ class Component extends DCLogic {
       pierInner: Math.max(2, 0.16 * K),
     };
     const place = (x, y, text, css) => add(at(x, y) + css, text);
-    const town = "font:500 11px 'IBM Plex Sans',sans-serif;color:#4F5852;white-space:nowrap;transform:translate(-100%,-50%);";
-    const north = "font:500 11px 'IBM Plex Sans',sans-serif;color:#4F5852;white-space:nowrap;transform:translate(-50%,-125%);";
+    const town = "font:500 13px/1.35 var(--font-ui);color:#4F5852;white-space:nowrap;transform:translate(-100%,-50%);";
+    const north = "font:500 13px/1.35 var(--font-ui);color:#4F5852;white-space:nowrap;transform:translate(-50%,-125%);";
     const water = "font:italic 500 12px 'IBM Plex Sans',sans-serif;color:#2F5675;white-space:nowrap;transform:translate(-50%,-50%);";
     const height = "font:italic 10px 'IBM Plex Mono',monospace;color:#7A6A45;white-space:nowrap;transform:translate(-50%,-50%);";
     const depth = "font:10px 'IBM Plex Mono',monospace;color:#2F5675;white-space:nowrap;";
@@ -1031,7 +1113,7 @@ class Component extends DCLogic {
       place(6.6, -8.0, '20 м', depth);
       place(13.6, -8.4, '30 м', depth);
       add(at(1.7, 1.9) + 'width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#C62828;box-shadow:0 0 0 2px #FFFFFF;');
-      place(1.7, 1.9, 'Воронцовський маяк', "font:500 10px 'IBM Plex Sans',sans-serif;color:#3D464D;white-space:nowrap;transform:translate(8px,-50%);");
+      place(1.7, 1.9, 'Воронцовський маяк', "font:500 12px/1.35 var(--font-ui);color:#3D464D;white-space:nowrap;transform:translate(8px,-50%);");
     }
     if (lay.rings) {
       for (const r of feed?.settings?.site?.ranges_km ?? []) {
@@ -1080,7 +1162,7 @@ class Component extends DCLogic {
     const basemapModes = Object.entries(BASEMAP_LABELS).map(([id, label]) => ({
       label,
       pressed: basemapMode === id ? 'true' : 'false',
-      style: `min-height:34px;padding:0 12px;font:500 12px 'IBM Plex Sans',sans-serif;text-align:left;border:0;border-bottom:1px solid var(--ui-line-soft);${basemapMode === id ? 'color:var(--ui-accent-ink);background:var(--ui-accent-bg);' : 'color:var(--ui-ink);background:var(--ui-panel);'}`,
+      style: `min-height:34px;padding:0 12px;font:500 var(--text-control)/1.35 var(--font-ui);text-align:left;border:0;border-bottom:1px solid var(--ui-line-soft);${basemapMode === id ? 'color:var(--ui-accent-ink);background:var(--ui-accent-bg);' : 'color:var(--ui-ink);background:var(--ui-panel);'}`,
       pick: () => set({ basemapMode: id, basemapOpen: false }),
     }));
 
@@ -1130,7 +1212,6 @@ class Component extends DCLogic {
         zoom: Math.max(zi, homeZoom + 1),
         subOn: o.fr === 'sub' ? true : subOn,
         layers: { ...lay, ...(o.aff === 'neutral' ? { neutral: true } : {}), ...(o.fr === 'air' || o.fr === 'ground' ? { [o.fr]: true } : {}) },
-        searchOpen: false,
         query: '',
         openGroup: null,
       });
@@ -1247,7 +1328,7 @@ class Component extends DCLogic {
         focusStyle: pos + `width:52px;height:52px;transform:translate(-50%,-50%);background:${corners};`,
         hasLabel: labelVisible || !!o.stale,
         label,
-        labelStyle: `position:absolute;${o.mark === 'above' ? `left:calc(50% + ${(sx - 40).toFixed(1)}px);top:calc(50% + ${(sy - 26).toFixed(1)}px);` : `left:calc(50% + ${(sx + 17).toFixed(1)}px);top:calc(50% + ${sy.toFixed(1)}px);transform:translateY(-50%);`}font:500 11px 'IBM Plex Mono',ui-monospace,monospace;color:${TEXT[o.aff]};background:rgba(255,255,255,0.92);border:1px solid rgba(28,35,40,0.35);padding:1px 4px;white-space:nowrap;`,
+        labelStyle: `position:absolute;${o.mark === 'above' ? `left:calc(50% + ${(sx - 40).toFixed(1)}px);top:calc(50% + ${(sy - 26).toFixed(1)}px);` : `left:calc(50% + ${(sx + 17).toFixed(1)}px);top:calc(50% + ${sy.toFixed(1)}px);transform:translateY(-50%);`}font:600 13px/1.35 var(--font-ui);color:${TEXT[o.aff]};background:rgba(255,255,255,0.92);border:1px solid rgba(28,35,40,0.35);padding:1px 4px;white-space:nowrap;`,
         aria: `${o.id}, ${o.type}, ${AFF_LABEL[o.aff]}${o.stale ? ', остання відома позиція' : ''}. Показати картку`,
         pick: () => { feed?.select(o.id); set({ selected: o.id, cardOpen: true, panel: null }); },
         hitStyle: pos + 'width:30px;height:30px;transform:translate(-50%,-50%);padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;',
@@ -1305,7 +1386,7 @@ class Component extends DCLogic {
     };
     const evFilter = st.evFilter || 'all';
     const chip = (on) =>
-      `min-height:32px;padding:0 10px;font:500 12px 'IBM Plex Sans',sans-serif;border-radius:6px;${on ? 'color:var(--ui-accent-ink);background:var(--ui-accent-bg);border:1px solid var(--ui-accent-line);' : 'color:var(--ui-ink);background:var(--ui-raised);border:1px solid var(--ui-line);'}`;
+      `min-height:32px;padding:0 10px;font:500 var(--text-control)/1.35 var(--font-ui);border-radius:6px;${on ? 'color:var(--ui-accent-ink);background:var(--ui-accent-bg);border:1px solid var(--ui-accent-line);' : 'color:var(--ui-ink);background:var(--ui-raised);border:1px solid var(--ui-line);'}`;
     const evFilters = [['all', 'Усі'], ['threat', 'ЗАГРОЗА'], ['new', 'НОВИЙ'], ['info', 'ІНФО']].map(([id, label]) => ({
       label,
       pressed: evFilter === id ? 'true' : 'false',
@@ -1318,21 +1399,21 @@ class Component extends DCLogic {
         t: e.t,
         tag: KIND[e.kind].tag,
         text: e.text,
-        tagStyle: `padding:1px 5px;font:600 10px 'IBM Plex Mono',monospace;letter-spacing:0.04em;color:${KIND[e.kind].color};background:${KIND[e.kind].bg};border-radius:3px;`,
+        tagStyle: `padding:1px 6px;font-size:12px;font-weight:600;color:${KIND[e.kind].color};background:${KIND[e.kind].bg};border-radius:4px;`,
         pick: () => focusOn(e.obj),
       }));
 
     // --- Пошук ------------------------------------------------------------------------------
     const q = (st.query || '').trim().toLowerCase();
-    const matches = q
+    const searchOpen = panel === 'search';
+    const matches = searchOpen
       ? ALL.map((o) => {
           const id = o.id.toLowerCase();
-          const rank = id === q ? 0 : id.startsWith(q) ? 1 : id.includes(q) ? 2 : o.type.toLowerCase().includes(q) ? 3 : -1;
+          const rank = !q || id === q ? 0 : id.startsWith(q) ? 1 : id.includes(q) ? 2 : o.type.toLowerCase().includes(q) ? 3 : -1;
           return { o, rank };
         })
           .filter((m) => m.rank >= 0)
           .sort((a, b) => a.rank - b.rank || a.o.id.localeCompare(b.o.id))
-          .slice(0, 8)
       : [];
     const suggestions = matches.map(({ o }) => ({
       label: `${o.id} · ${o.type}${WHERE[o.fr] ?? ''}`,
@@ -1340,11 +1421,12 @@ class Component extends DCLogic {
     }));
     const onQuery = (e) => set({ query: e.target.value });
     const onSearchKey = (e) => {
+      if (e.isComposing) return;
       if (e.key === 'Enter') {
         e.preventDefault();
         if (matches[0]) focusOn(matches[0].o.id);
       } else if (e.key === 'Escape') {
-        set({ searchOpen: false, query: '' });
+        set({ panel: null, query: '' });
       }
     };
 
@@ -1354,18 +1436,17 @@ class Component extends DCLogic {
       : `color:${HEAD.ink};background:${HEAD.btnBg};border:1px solid ${HEAD.btnLine};`;
     const btn = (on) =>
       `display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;font:500 15px 'IBM Plex Sans',sans-serif;border-radius:8px;${headLook(on)}`;
-    // Панель і картка обʼєкта стоять ліворуч і перекривались би: відкриття панелі згортає картку
-    // (ціль лишається виділеною на карті), а відкриття картки закриває панель.
-    const togglePanel = (name) => set(panel === name ? { panel: null } : { panel: name, cardOpen: false });
+    const togglePanel = (name) => set({ panel: panel === name ? null : name, analytics: false });
     const panelButtons = [['layers', 'Налаштування'], ['help', 'Довідка']].map(([id, label]) => ({
       label,
-      hasIcon: !!PANEL_ICONS[id],
-      hasText: !PANEL_ICONS[id],
+      hasIcon: panel !== id && !!PANEL_ICONS[id],
+      hasText: panel === id || !PANEL_ICONS[id],
       icon: PANEL_ICONS[id] ?? '',
       expanded: panel === id ? 'true' : 'false',
       toggle: () => togglePanel(id),
-      // кнопка-іконка квадратна, назва — у підказці й для зчитувачів екрана
-      style: btn(panel === id) + (PANEL_ICONS[id] ? 'width:44px;padding:0;justify-content:center;' : ''),
+      style: btn(panel === id) + (panel === id
+        ? 'padding:0 8px;'
+        : 'width:40px;padding:0;justify-content:center;'),
     }));
     const toggleSub = () => set({ subOn: !subOn });
     const LAYER_ROWS = [
@@ -1391,12 +1472,12 @@ class Component extends DCLogic {
       style: chip(helpTab === id),
       pick: () => set({ helpTab: id }),
     }));
-    const signGroups = [['surface', 'Надводні'], ['sub', 'Підводні'], ['air', 'Повітряні'], ['ground', 'Наземні']].map(([fr, title]) => ({
-      title,
-      items: ['friend', 'hostile', 'unknown', 'neutral'].map((aff) => ({
-        ...frameOf(fr, aff), ...(SIGN_SAMPLE[fr] ? glyphOf(SIGN_SAMPLE[fr]) : { glyphF: '', glyphS: '' }), label: AFF_LABEL[aff],
-      })),
-    }));
+    const signRows = [['surface', 'Надводний'], ['sub', 'Підводний'], ['air', 'Повітряний'], ['ground', 'Наземний']]
+      .flatMap(([fr, type]) => ['friend', 'hostile', 'unknown', 'neutral'].map((aff) => ({
+        ...frameOf(fr, aff),
+        ...(SIGN_SAMPLE[fr] ? glyphOf(SIGN_SAMPLE[fr]) : { glyphF: '', glyphS: '' }),
+        aff, type, label: AFF_LABEL[aff],
+      })));
 
     const sections = {
       overview: { label: 'Обстановка', tabs: [
@@ -1430,7 +1511,7 @@ class Component extends DCLogic {
       badgeStyle: EVENT_BADGE,
       pick: () => set({ analyticsSection: id }),
     }));
-    const base = "min-height:36px;padding:0 12px;font:500 13px 'IBM Plex Sans',sans-serif;border-radius:6px;";
+    const base = "min-height:36px;padding:0 12px;font:500 var(--text-control)/1.35 var(--font-ui);border-radius:6px;";
     const tabs = allowed.map(([id, label]) => ({
       label,
       pressed: tab === id ? 'true' : 'false',
@@ -1688,16 +1769,26 @@ class Component extends DCLogic {
       // рядок інструментів
       panelButtons,
       analyticsOpen,
+      dockOpen,
+      dockTitle: panel === 'layers' ? 'Налаштування' : panel === 'help' ? 'Довідка' : searchOpen ? 'Пошук' : 'Аналітика',
       // плашка «ПАУЗА» праворуч угорі; при відкритій «Аналітиці» стає ліворуч від неї
-      workspaceClass: analyticsOpen ? 'demo-workspace analytics-open' : 'demo-workspace',
+      workspaceClass: [
+        'demo-workspace',
+        dockOpen && 'analytics-open',
+        cardOn && 'card-open',
+      ].filter(Boolean).join(' '),
       rightPx2: 60,
       analyticsExpanded: analyticsOpen ? 'true' : 'false',
-      toggleAnalytics: () => set({ analytics: !analyticsOpen }),
-      analyticsBtnStyle: btn(analyticsOpen),
-      searchOpen: !!st.searchOpen,
-      searchExpanded: st.searchOpen ? 'true' : 'false',
-      toggleSearch: () => set({ searchOpen: !st.searchOpen, query: '' }),
-      searchBtnStyle: `display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:8px;${headLook(st.searchOpen)}`,
+      toggleAnalytics: () => set({ panel: null, analytics: !analyticsOpen }),
+      analyticsButtonText: !panel,
+      analyticsButtonIcon: !!panel,
+      analyticsBtnStyle: btn(analyticsOpen) + (panel ? 'width:40px;padding:0;justify-content:center;' : ''),
+      searchOpen,
+      searchButtonIcon: !searchOpen,
+      searchExpanded: String(searchOpen),
+      toggleSearch: () => set({ panel: searchOpen ? null : 'search', analytics: false, query: '' }),
+      searchBtnStyle: btn(searchOpen) + (searchOpen ? 'padding:0 8px;' : 'width:44px;padding:0;justify-content:center;'),
+      setSearchInput: this.searchInputRef ??= (node) => node?.focus(),
       zoomBtnStyle: `width:44px;height:44px;font:500 22px 'IBM Plex Sans',sans-serif;border-radius:10px;${headLook(false)}`,
       basemapBtnStyle: `display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:10px;${headLook(st.basemapOpen)}`,
       basemapOpen: !!st.basemapOpen,
@@ -1713,8 +1804,8 @@ class Component extends DCLogic {
       onQuery,
       onSearchKey,
       suggestions,
-      hasSuggestions: suggestions.length > 0,
-      notFound: !!q && suggestions.length === 0,
+      searchStatus: suggestions.length ? `${q ? 'Знайдено' : 'Усі об’єкти'}: ${suggestions.length}`
+        : q ? 'Збігів немає' : 'Поки немає об’єктів у потоці',
       subOn,
       toggleSub,
       paused,
@@ -1732,7 +1823,7 @@ class Component extends DCLogic {
       clusters,
       stationOn: !!radar,
       stationStyle: `position:absolute;left:calc(50% + ${ox.toFixed(1)}px);top:calc(50% + ${oy.toFixed(1)}px);transform:translate(-50%,-60%);`,
-      stationLabelStyle: `position:absolute;left:calc(50% + ${(ox - 76).toFixed(1)}px);top:calc(50% + ${(oy - 8).toFixed(1)}px);padding:1px 3px;font:600 11px 'IBM Plex Mono',monospace;color:#1C2328;background:rgba(255,255,255,0.8);`,
+      stationLabelStyle: `position:absolute;left:calc(50% + ${(ox - 76).toFixed(1)}px);top:calc(50% + ${(oy - 8).toFixed(1)}px);padding:1px 3px;font:600 13px/1.35 var(--font-ui);color:#1C2328;background:rgba(255,255,255,0.8);`,
       stationLabel: subOn ? 'РЛС · ГАС' : 'РЛС',
       scaleText: `${scaleKm} км`,
       scaleBarStyle: `width:${(scaleKm * K).toFixed(0)}px;height:6px;box-sizing:border-box;border:1.5px solid var(--ui-ink-2);border-top:0;`,
@@ -1748,11 +1839,8 @@ class Component extends DCLogic {
         set({ toastClosed: true });
       },
       // накладні панелі
-      panelOpen: !!panel,
-      panelTitle: panel === 'layers' ? 'Налаштування' : 'Довідка',
       showCharts: !eventsMode,
       showEvents: eventsMode,
-      closePanel: () => set({ panel: null }),
       isLayers: panel === 'layers',
       isHelp: panel === 'help',
       layerRows,
@@ -1761,17 +1849,12 @@ class Component extends DCLogic {
       helpTabs,
       helpSigns: helpTab === 'signs',
       helpControls: helpTab === 'controls',
-      signGroups,
+      signRows,
       // картка
       cardOn,
       isGenCard: cardOn,
       closeCard: () => { feed?.select(null); set({ cardOpen: false }); },
       // кнопка розгортання картки на всю висоту карти
-      cardClass: st.cardExpanded ? 'demo-object-card expanded' : 'demo-object-card',
-      cardExpanded: String(!!st.cardExpanded),
-      resizeCardLabel: st.cardExpanded ? 'Згорнути картку' : 'Розгорнути картку',
-      resizeCardIcon: st.cardExpanded ? 'M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6' : 'M9 3H3v6m12-6h6v6M9 21H3v-6m12 6h6v-6',
-      toggleCardSize: () => set({ cardExpanded: !st.cardExpanded }),
       gen,
       // аналітика
       tabs,

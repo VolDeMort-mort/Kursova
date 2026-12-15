@@ -28,7 +28,7 @@
   const escapeText = (value) => String(value).replace(/[&<>]/g, (char) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char]);
   const label = (x, y, value, anchor = 'start', strong = false) =>
-    `<text x="${x}" y="${y}" text-anchor="${anchor}" fill="${strong ? theme.strong : theme.ink}" font-size="10" font-weight="${strong ? 650 : 400}">${escapeText(value)}</text>`;
+    `<text x="${x}" y="${y}" text-anchor="${anchor}" fill="${strong ? theme.strong : theme.ink}" font-size="12" font-weight="${strong ? 650 : 500}">${escapeText(value)}</text>`;
   const tick = (value) => Number(value.toFixed(1)).toLocaleString('uk-UA');
   const legend = () => groups.map(([key, name], index) => {
     const x = [9, 60, 140, 230][index];
