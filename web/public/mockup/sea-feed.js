@@ -6,6 +6,8 @@
   const STALE_AFTER_S = 3;
   const FADE_S = 12;
   const FADE_MIN = 0.35;
+  // Скільки висить сповіщення «ЗАГРОЗА», мс
+  const THREAT_TOAST_MS = 8000;
 
   class SeaDemoFeed {
     constructor(onChange) {
@@ -85,7 +87,7 @@
             sub: message.layer === 'subsurface', text: message.text,
           };
           this.events = [event, ...this.events].slice(0, 300);
-          if (event.kind === 'threat') this.threat = { ...event, expires: now + 8000 };
+          if (event.kind === 'threat') this.threat = { ...event, shownAt: now, expires: now + THREAT_TOAST_MS };
           break;
         }
         case 'status':
