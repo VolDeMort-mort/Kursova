@@ -118,12 +118,44 @@ def _inside(p: Point, poly: Sequence[Point]) -> bool:
     return inside
 
 
+# Кеш «суходіл чи море» на сітці: для кожної клітинки один раз рахуємо, чи її центр на суходолі,
+# і відстань від центру до берегової лінії. Якщо берег далі за півдіагональ клітинки, уся клітинка
+# лежить по один бік берега, і точний тест «точка в полігоні» не потрібен. Біля берега тест точний.
+# Результат той самий, що й без кешу; це лише прискорення (сотні й тисячі цілей під навантаженням).
+LAND_CELL_KM = 0.25
+_HALF_DIAG_KM = LAND_CELL_KM * math.sqrt(2) / 2
+_LAND_EDGES = list(zip(_LAND, _LAND[1:] + _LAND[:1]))
+_land_cells: dict[tuple[int, int], tuple[bool, float]] = {}
+
+
+def _segment_dist(p: Point, a: Point, b: Point) -> float:
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    ll = dx * dx + dy * dy
+    s = 0.0 if ll == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / ll))
+    return math.hypot(p[0] - a[0] - s * dx, p[1] - a[1] - s * dy)
+
+
+def _land_cell(p: Point) -> tuple[bool, float]:
+    key = (math.floor(p[0] / LAND_CELL_KM), math.floor(p[1] / LAND_CELL_KM))
+    info = _land_cells.get(key)
+    if info is None:
+        c = ((key[0] + 0.5) * LAND_CELL_KM, (key[1] + 0.5) * LAND_CELL_KM)
+        info = _land_cells[key] = (_inside(c, _LAND), min(_segment_dist(c, a, b) for a, b in _LAND_EDGES))
+    return info
+
+
 def on_land(p: Point) -> bool:
+    land, coast_km = _land_cell(p)
+    if coast_km > _HALF_DIAG_KM:
+        return land
     return _inside(p, _LAND)
 
 
 def at_sea(p: Point, margin_km: float = 0.0) -> bool:
     """Точка в морі; з margin — ще й не ближче за margin до берега (перевірка по колу точок)."""
+    land, coast_km = _land_cell(p)
+    if not land and coast_km - _HALF_DIAG_KM > margin_km:
+        return True  # уся клітинка в морі й далі за margin від берега
     if on_land(p):
         return False
     if margin_km <= 0:

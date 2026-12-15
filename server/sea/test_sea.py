@@ -9,7 +9,9 @@ import json
 import unittest
 from datetime import datetime, timezone
 
-from . import geo, scenario, signals
+from collections import Counter
+
+from . import geo, load, scenario, signals
 from .simulator import SeaSimulator
 
 START = datetime(2026, 12, 13, 14, 30, 0, tzinfo=timezone.utc)
@@ -25,7 +27,7 @@ class SeaGeneratorTest(unittest.TestCase):
             out.extend(self.sim.step(1.0))
         return out
 
-    def test_start_matches_mockup(self) -> None:
+    def test_start_scenario(self) -> None:
         ids = {t["id"] for t in self.sim.snapshot()["tracks"]}
         self.assertEqual(len(ids), 31)
         self.assertTrue({"H-21", "H-22", "U-40", "U-44", "U-45", "U-46", "N-21", "H-41", "U-50", "U-61", "F-70", "N-80"} <= ids)
@@ -109,6 +111,65 @@ class SeaGeneratorTest(unittest.TestCase):
         for m in msgs:
             self.assertIn("t", m)
             json.dumps(m)
+
+
+class LoadTest(unittest.TestCase):
+    """Навантаження ?load=N: фонові цілі живі, у своєму середовищі й не змінюють основний сценарій."""
+
+    def test_load_size_and_mix(self) -> None:
+        sim = SeaSimulator(seed=7, speed=10, start=START, load=load.LOAD_MAX)
+        bg = [tr for tr in sim.tracks.values() if tr.background]
+        self.assertEqual(len(bg), load.LOAD_MAX)
+        self.assertEqual(len({tr.id for tr in bg}), load.LOAD_MAX)
+        self.assertEqual(sim.hello()["load"], load.LOAD_MAX)
+        affs = Counter(tr.aff for tr in bg)
+        self.assertEqual(set(affs), {"friend", "hostile", "neutral", "unknown"})
+        self.assertEqual({tr.layer for tr in bg}, {"surface", "subsurface", "air", "ground"})
+        self.assertEqual(sum(load.counts(1234).values()), 1234)
+        # фонові цілі не «нові»: позначка «нова» лише для справжніх нових цілей сценарію
+        self.assertTrue(all(tr.first_seen < -60 for tr in bg))
+
+    def test_load_is_clamped(self) -> None:
+        self.assertEqual(SeaSimulator(seed=1, load=-5).load, 0)
+        self.assertEqual(SeaSimulator(seed=1, load=99999).load, load.LOAD_MAX)
+
+    def test_load_stays_in_area_and_medium(self) -> None:
+        sim = SeaSimulator(seed=3, speed=10, start=START, load=300)
+        bg_ids = {tr.id for tr in sim.tracks.values() if tr.background}
+        for _ in range(360):  # година даних
+            delta = sim.step(1.0)[0]
+            for tr in delta["upsert"]:
+                if tr["id"] not in bg_ids:
+                    continue
+                p = geo.to_xy(tr["lat"], tr["lon"])
+                if tr["layer"] in ("surface", "subsurface"):
+                    self.assertFalse(geo.on_land(p), tr["id"])
+                elif tr["layer"] == "ground":
+                    self.assertFalse(geo.is_water(p), tr["id"])
+        self.assertEqual(bg_ids, {tr.id for tr in sim.tracks.values() if tr.background})  # жодна не зникла
+
+    def test_load_does_not_change_main_scenario(self) -> None:
+        plain = SeaSimulator(seed=7, speed=10, start=START)
+        loaded = SeaSimulator(seed=7, speed=10, start=START, load=400)
+        bg = {tr.id for tr in loaded.tracks.values() if tr.background}
+        for _ in range(60):
+            a, b = plain.step(1.0), loaded.step(1.0)
+            self.assertEqual([m["text"] for m in a if m["type"] == "event"],
+                             [m["text"] for m in b if m["type"] == "event" and m["obj"] not in bg])
+        for tid, tr in plain.tracks.items():
+            self.assertEqual(plain.track_json(tr), loaded.track_json(loaded.tracks[tid]))
+
+    def test_land_cache_is_exact(self) -> None:
+        import math
+        import random
+        rng = random.Random(5)
+        for _ in range(20000):
+            p = (rng.uniform(-40, 40), rng.uniform(-40, 40))
+            exact = geo._inside(p, geo._LAND)
+            self.assertEqual(geo.on_land(p), exact, p)
+            m = 0.6
+            ring = any(geo._inside((p[0] + math.cos(k * math.pi / 4) * m, p[1] + math.sin(k * math.pi / 4) * m), geo._LAND) for k in range(8))
+            self.assertEqual(geo.at_sea(p, m), not exact and not ring, p)
 
 
 if __name__ == "__main__":

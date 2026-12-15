@@ -440,9 +440,12 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
 }
 .threat-toast-close:hover { background: var(--ui-hover); }
 @keyframes threat-toast-in { from { opacity: 0; transform: translate(-50%, -6px); } }
+/* Таймер-контур: дві однакові анімації, щоб нове сповіщення запускало таймер спочатку */
+@keyframes threat-toast-timer-a { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 100; } }
+@keyframes threat-toast-timer-b { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 100; } }
 @media (prefers-reduced-motion: reduce) {
   .threat-toast { animation: none; }
-  .threat-toast-ring rect { stroke-dashoffset: 0 !important; }  /* контур повний, без зменшення */
+  .threat-toast-ring rect { animation: none !important; stroke-dashoffset: 0 !important; }  /* контур повний, без зменшення */
 }
 /* Опис діаграми при наведенні: fixed, щоб його не обрізали панелі з прокруткою */
 .chart-about {
@@ -644,7 +647,7 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
                   <strong style="font: 600 15px 'IBM Plex Mono', monospace">{{gen.title}}</strong>
                   <span style="font-size: var(--text-meta); color: var(--ui-ink-2)">{{gen.sub}}</span>
                 </div>
-                <button type="button" aria-label="Закрити картку" onClick="{{closeCard}}" style="flex: none; "display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; color: var(--ui-ink-2); background: transparent; border: 0; border-radius: 6px">
+                <button type="button" aria-label="Закрити картку" onClick="{{closeCard}}" style="flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; color: var(--ui-ink-2); background: transparent; border: 0; border-radius: 6px">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
                 </button>
               </div>
@@ -751,6 +754,8 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
                 <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><span style="width: 18px; height: 18px; box-sizing: border-box; border: 1.5px solid var(--ui-ink-2); border-radius: 3px; opacity: 0.4"></span></span><span>блідий знак — остання відома позиція, без оновлень 3 с і довше</span></div>
                 <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><span style="width: 18px; height: 18px; box-sizing: border-box; border: 2.5px solid #C27A00; border-radius: 50%"></span><span style="padding: 0 3px; font: 700 10px/14px 'IBM Plex Mono', monospace; color: #FFFFFF; background: #C27A00; border-radius: 2px">Н</span></span><span>нова ціль</span></div>
                 <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><span style="width: 22px; height: 0; border-top: 1.5px solid var(--ui-ink-2)"></span></span><span>вектор руху</span></div>
+                <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><span style="min-width: 22px; height: 20px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--ui-ink); border-radius: 10px; font: 600 11px 'IBM Plex Mono', monospace">5</span></span><span>група близьких цілей при віддаленні, а коли цілей дуже багато — і в основному масштабі (натисніть, щоб побачити список); противник, нові, небезпечні й вибрана ціль у групу не потрапляють</span></div>
+                <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><svg aria-hidden="true" width="22" height="14" viewBox="0 0 22 14"><circle cx="2" cy="11" r="1.4" fill="currentColor" opacity="0.4"></circle><circle cx="6" cy="9" r="1.4" fill="currentColor" opacity="0.6"></circle><path d="M11 7 L20 2" stroke="currentColor" stroke-width="1.5"></path><circle cx="11" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="1.5"></circle></svg></span><span>коли знаків на екрані багато або карту сильно віддалено, сліди, вектори й підписи лишаються лише в противника, нових, небезпечних і вибраної цілі; знаки тоді рухаються раз на секунду</span></div>
                 <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><span class="focus-sample"></span></span><span>вибрана ціль</span></div>
               </section>
               <section class="dock-section">
@@ -914,6 +919,18 @@ const savedTheme = () => {
   try { return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
 };
 const THREAT_FLASH_MS = 1600;
+// Скільки висить сповіщення «ЗАГРОЗА», мс (те саме, що THREAT_TOAST_MS у sea-feed.js): тривалість CSS-таймера.
+const THREAT_TOAST_MS = 8000;
+
+// Продуктивність і рівні деталізації. «Знаків на екрані» — окремі цілі й групи, що потрапили в межі карти.
+const FRAME_MS = 40;            // кадр плавного руху (25 разів на секунду)
+const IDLE_FRAME_MS = 1000;     // без плавного руху: перемальовування раз на секунду (вік треків, таймери)
+const SMOOTH_MAX_OBJECTS = 300; // більше цілей — без плавного руху: знак стає на нову позицію раз на секунду
+const DENSE_GROUP_MIN = 300;    // більше цілей — групування діє й в основному масштабі
+const DENSE_GROUP_ZOOM_STEPS = 1; // …і ще на стільки кроків наближення; далі групи розпадаються
+const DETAIL_FULL_MAX = 150;    // більше знаків — сліди, вектори й підписи лише в пріоритетних цілей
+const DETAIL_MIN_ZOOM_STEPS = 1;  // віддалення більш ніж на стільки кроків від основного масштабу — теж скорочена деталізація
+const CULL_MARGIN_PX = 80;      // цілі далі за край карти не малюються
 
 // Опис діаграм для підказки при наведенні: що показує діаграма, одним абзацом.
 const CHART_ABOUT = {
@@ -973,11 +990,27 @@ const SUB_GLYPH_SHIFT = 'translate(0,-2.5)';
 
 class Component extends DCLogic {
   componentDidMount() {
-    this.seaFeed = new window.SeaDemoFeed(() => this.setState({ receivedAt: performance.now() }));
-    this.clock = setInterval(() => this.setState({ frameAt: performance.now() }), 40);
+    // Кілька повідомлень, що прийшли разом (кадр, події, водоспад), — одне перемальовування.
+    this.seaFeed = new window.SeaDemoFeed(() => {
+      if (this.frameRequest) return;
+      this.frameRequest = requestAnimationFrame(() => {
+        this.frameRequest = 0;
+        this.lastFrameAt = performance.now();
+        this.setState({ receivedAt: this.lastFrameAt });
+      });
+    });
+    // Годинник: часто — лише коли є плавний рух (знаків на екрані небагато), інакше раз на секунду.
+    this.clock = setInterval(() => {
+      const now = performance.now();
+      const smooth = this.seaFeed?.smooth && !this.seaFeed?.paused;
+      if (!smooth && now - (this.lastFrameAt ?? 0) < IDLE_FRAME_MS) return;
+      this.lastFrameAt = now;
+      this.setState({ frameAt: now });
+    }, FRAME_MS);
   }
   componentWillUnmount() {
     clearInterval(this.clock);
+    cancelAnimationFrame(this.frameRequest);
     this.seaFeed?.close();
     this.wheelSurface?.removeEventListener('wheel', this.wheelListener);
   }
@@ -1316,14 +1349,49 @@ class Component extends DCLogic {
       };
     };
 
+    // Групування при віддаленні: цілі ближче GROUP_PX на екрані зливаються в кружок з числом.
+    // Противник, нові, небезпечні (danger) і вибрана ціль ніколи не групуються: оператор має бачити їх завжди.
+    // Сусідів шукаємо через сітку клітинок розміром GROUP_PX, щоб і 2000 цілей групувалися швидко.
+    const GROUP_PX = 44;
+    const ungrouped = (o) => o.aff === 'hostile' || (o.mark === 'new' && !o.stale) ||
+      o.analysis?.threat_level === 'danger' || o.id === selected;
+    // Групування діє при віддаленні, а коли цілей дуже багато — і в основному масштабі (та ще крок ближче).
+    const groupingOn = zi < homeZoom || (shown.length > DENSE_GROUP_MIN && zi <= homeZoom + DENSE_GROUP_ZOOM_STEPS);
     const groups = [];
+    const cellKm = GROUP_PX / K;
+    const grid = new Map();
+    const cellKey = (cx, cy) => cx + ':' + cy;
     for (const object of shown) {
       const [x, y] = xy(object.az, object.km);
-      const near = zi < homeZoom && groups.find((group) => Math.hypot(group.x - x, group.y - y) * K <= 44);
+      const solo = !groupingOn || ungrouped(object);
+      const cx = Math.floor(x / cellKm), cy = Math.floor(y / cellKm);
+      let near = null;
+      if (!solo) {
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+          for (const group of grid.get(cellKey(cx + dx, cy + dy)) ?? []) {
+            if ((!near || group.index < near.index) && Math.hypot(group.x - x, group.y - y) * K <= GROUP_PX) near = group;
+          }
+        }
+      }
       if (near) near.members.push({ object, x, y });
-      else groups.push({ x, y, members: [{ object, x, y }] });
+      else {
+        const group = { index: groups.length, x, y, members: [{ object, x, y }] };
+        groups.push(group);
+        if (!solo) {
+          const key = cellKey(cx, cy);
+          if (!grid.has(key)) grid.set(key, []);
+          grid.get(key).push(group);
+        }
+      }
     }
-    const clusters = groups.filter(({ members }) => members.length > 1).map(({ members }) => {
+    // Межі карти на екрані (від центру), з запасом: що далі — не малюємо.
+    const viewW = (this.layer?.clientWidth || window.innerWidth) / 2 + CULL_MARGIN_PX;
+    const viewH = (this.layer?.clientHeight || window.innerHeight) / 2 + CULL_MARGIN_PX;
+    const onScreen = (x, y) => {
+      const [sx, sy] = scr(x, y);
+      return Math.abs(sx) <= viewW && Math.abs(sy) <= viewH;
+    };
+    const clusters = groups.filter(({ members, x, y }) => members.length > 1 && onScreen(x, y)).map(({ members }) => {
       const x = members.reduce((sum, member) => sum + member.x, 0) / members.length;
       const y = members.reduce((sum, member) => sum + member.y, 0) / members.length;
       const id = members[0].object.id;
@@ -1340,27 +1408,40 @@ class Component extends DCLogic {
         listPosition: at(x, y) + (sy < 0 ? 'transform:translate(-50%,21px);' : 'transform:translate(-50%,calc(-100% - 21px));'),
         open,
         toggle: () => set({ openGroup: open ? null : id }),
-        members: members.map(({ object }) => ({
+        // Список будуємо лише для розкритої групи: решта його не показує.
+        members: !open ? [] : members.map(({ object }) => ({
           name: `${object.id} · ${object.type}${object.stale ? ` · без оновлень ${Math.floor(object.updateAge)} с` : ''}`,
           cssClass: sectorMatch(object) ? 'sector-member' : '',
           pick: () => focusOn(object.id),
         })),
       };
     });
-    const objects = groups.filter(({ members }) => members.length === 1).map(({ members }) => {
+    // Пасивні контакти ГАС лишаємо завжди: їхня лінія пеленга йде від антени через усю карту.
+    const singles = groups.filter(({ members, x, y }) => members.length === 1 &&
+      (onScreen(x, y) || members[0].object.id === selected || members[0].object.span));
+    // Рівні деталізації. Повна: сліди, вектори й підписи всіх цілей. Скорочена (багато знаків на екрані
+    // або карту сильно віддалено): лише в пріоритетних — противник, нові, з рівнем загрози, вибрана.
+    const marks = singles.length + clusters.length;
+    const detailFull = marks <= DETAIL_FULL_MAX && zi >= homeZoom - DETAIL_MIN_ZOOM_STEPS;
+    const priority = (o) => o.aff === 'hostile' || (o.mark === 'new' && !o.stale) || o.id === selected ||
+      (o.analysis?.threat_level ?? 'none') !== 'none';
+    // Плавний рух — лише коли цілей небагато: кожен кадр обробляє всі цілі, не лише видимі.
+    if (feed) feed.smooth = shown.length <= SMOOTH_MAX_OBJECTS;
+    const objects = singles.map(({ members }) => {
       const o = members[0].object;
+      const detailed = detailFull || priority(o);
       const [x, y] = xy(o.az, o.km);
       const [sx, sy] = scr(x, y);
       const pos = at(x, y);
       const vlen = o.fr === 'sub' ? o.kn * 4 : Math.max(10, Math.min(60, o.kn * 1.6));
       const isNew = o.mark === 'new' && !o.stale;
       const label = (o.label || '') + (o.stale ? ` · без оновлень ${Math.floor(o.updateAge)} с` : '');
-      const labelVisible = !!label && (lay.labels || o.aff === 'hostile' || isNew || o.id === selected);
+      const labelVisible = !!label && ((lay.labels && detailed) || o.aff === 'hostile' || isNew || o.id === selected);
       const trail = [];
       const trailDot = (tx, ty, i) => ({
         style: at(tx, ty) + `width:3px;height:3px;border-radius:50%;pointer-events:none;background:${INK[o.aff]};opacity:${(11 - i) / 14};` + (satellite ? 'box-shadow:0 0 0 1px rgba(6,14,20,0.6);' : ''),
       });
-      if (feed && lay.trails && o.aff !== 'neutral' && o.kn > 0) {
+      if (feed && lay.trails && detailed && o.aff !== 'neutral' && o.kn > 0) {
         o.history.forEach((sample, index) => {
           const [tx, ty] = xy(sample.bearing_deg, sample.range_km);
           trail.push(trailDot(tx, ty, index + 1));
@@ -1372,7 +1453,7 @@ class Component extends DCLogic {
         trail,
         ...mapSymbolOf(o),
         symbolStyle: pos + (satellite ? `transform:translate(-50%,-50%) scale(${SAT_SCALE});filter:drop-shadow(0 1px 2px rgba(0,0,0,0.6));` : 'transform:translate(-50%,-50%);') + `overflow:visible;opacity:${o.freshnessOpacity ?? 1};`,
-        hasVector: lay.vectors && o.kn > 0 && !o.stale,
+        hasVector: lay.vectors && detailed && o.kn > 0 && !o.stale,
         vectorStyle: pos + `width:${vlen}px;height:0;border-top:${satellite ? 2 : 1.5}px ${o.fr === 'sub' ? 'dashed' : 'solid'} ${INK[o.aff]};transform-origin:0 0;transform:rotate(${o.hdg - 90}deg);` + (satellite ? 'filter:drop-shadow(0 0 1px rgba(0,0,0,0.9));' : ''),
         ringed: !o.stale && !!o.analysis?.in_restricted_zone,
         ringStyle: pos + 'width:36px;height:36px;transform:translate(-50%,-50%);box-sizing:border-box;border:2px solid #D64545;border-radius:50%;',
@@ -1653,6 +1734,17 @@ class Component extends DCLogic {
       this.threatFlashAt = performance.now();
     }
     const flashing = this.threatFlashAt !== undefined && performance.now() - this.threatFlashAt < THREAT_FLASH_MS;
+    // Таймер сповіщення: стиль однаковий у всіх кадрах одного сповіщення, тож анімація йде без перешкод.
+    // Нове сповіщення отримує іншу назву анімації — так браузер запускає її спочатку.
+    const toastRingStyle = () => {
+      if (!threat?.shownAt) return 'stroke-dashoffset:0;';
+      if (threat.ringName === undefined) {
+        this.ringFlip = !this.ringFlip;
+        threat.ringName = this.ringFlip ? 'threat-toast-timer-a' : 'threat-toast-timer-b';
+        threat.ringDelay = Math.round(threat.shownAt - performance.now());
+      }
+      return `animation:${threat.ringName} ${THREAT_TOAST_MS}ms linear ${threat.ringDelay}ms forwards;`;
+    };
     const headClass = `demo-toolbar threat-${threatState}${flashing ? ' flash' : ''}`;
     const bottomClass = `bottom-island threat-${threatState}${flashing ? ' flash' : ''}`;
     const threatStripLabel = threatState === 'danger' ? `Рівень загрози: небезпечне зближення, ${danger.length} ціл.`
@@ -1675,7 +1767,7 @@ class Component extends DCLogic {
       toggle: () => set({ statusOpen: st.statusOpen === id ? null : id }),
       style: chipStyle(look, st.statusOpen === id),
       dot: `background:${dot}`,
-      items: statusItems(list),
+      items: st.statusOpen === id ? statusItems(list) : [],  // список лише для відкритого лічильника
       empty: list.length === 0,
     });
     const threatList = [...danger.sort(byRange), ...warning.sort(byRange)];
@@ -1895,10 +1987,8 @@ class Component extends DCLogic {
       toastOn: !!threat && threat.expires > performance.now(),
       toastText: threat?.text ?? '',
       toastTime: threat?.t ?? '',
-      // контур сповіщення — таймер: видима частина периметра = частка часу, що лишився до закриття
-      toastRingStyle: threat?.shownAt != null
-        ? `stroke-dashoffset:${(100 * (1 - Math.max(0, Math.min(1, (threat.expires - performance.now()) / (threat.expires - threat.shownAt))))).toFixed(2)};`
-        : 'stroke-dashoffset:0;',
+      // контур сповіщення — таймер: CSS-анімація, тож карту не треба перемальовувати заради нього
+      toastRingStyle: toastRingStyle(),
       toastShow: () => {
         if (threat) focusOn(threat.obj);
         if (feed) feed.threat = undefined;

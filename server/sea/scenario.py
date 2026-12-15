@@ -138,7 +138,7 @@ class Spawner:
 
         if self.timers["fishing"] <= 0:
             self.timers["fishing"] = rng.uniform(200, 400)
-            if sum(1 for tr in tracks.values() if tr.kind == "fishing") < 4:
+            if sum(1 for tr in tracks.values() if tr.kind == "fishing" and not tr.background) < 4:
                 c = self._sea_point(40, 200, 6, 16)
                 out.append(Track(self.next_id("N"), "surface", "neutral", "fishing", c[0], c[1], rng.uniform(0, 360),
                                  rng.uniform(3, 6), Loiter(c, 2.5, 80), t, ais=rng.random() > 0.15, seed=seed()))

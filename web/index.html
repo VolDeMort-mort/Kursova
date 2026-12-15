@@ -3,33 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Адаптивна карта обʼєктів з радара</title>
+    <title>Адаптивна карта обстановки</title>
     <script>
-      window.location.replace(new URL('./mockup/Main.dc.html', window.location.href));
+      // Інтерфейс — app/Main.dc.html. Параметри адреси (?load=1000, ?seed=7) передаються далі.
+      window.location.replace(new URL('./app/Main.dc.html' + window.location.search, window.location.href));
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
-    />
   </head>
   <body>
-    <h1 class="visually-hidden">Карта обстановки</h1>
-    <div class="app">
-      <div id="toolbar"></div>
-      <div class="workspace">
-      <div class="map-wrap">
-        <div
-          id="map"
-          role="application"
-          aria-label="Карта обʼєктів, виявлених радаром. Колесо миші змінює масштаб, перетягування зсуває карту"
-        ></div>
-        <div id="map-overlay"></div>
-      </div>
-      <aside id="analytics" aria-label="Аналітика" hidden></aside>
-      </div>
-    </div>
     <noscript>Для роботи карти увімкніть JavaScript.</noscript>
   </body>
 </html>

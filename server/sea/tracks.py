@@ -190,6 +190,7 @@ class Track:
     group: Optional[str] = None
     alt_m: Optional[float] = None  # висота повітряної цілі
     seed: int = 0
+    background: bool = False  # фонова ціль навантаження (?load=N), див. load.py
     remove_reason: Optional[str] = None
     destroyed_by: Optional[str] = None  # хто уразив ціль (id своєї одиниці)
     arrived: bool = False

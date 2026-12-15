@@ -5,7 +5,7 @@
     uvicorn server.main:app --reload
 
 Дані генеруються в реальному часі (server/sea), контракт: server/sea/README.md і
-shared/schema/sea.schema.json.
+shared/schema/sea.schema.json. Мок-файлів і програвання записів немає.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from typing import Any
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from server.sea import geo as sea_geo
+from server.sea.load import LOAD_MAX
 from server.sea.simulator import SeaSimulator
 
 log = logging.getLogger("radar.server")
@@ -45,6 +46,13 @@ def _clamp_speed(value: Any) -> float:
         return 1.0
 
 
+def _clamp_load(value: Any) -> int:
+    try:
+        return min(LOAD_MAX, max(0, int(value)))
+    except (TypeError, ValueError):
+        return 0
+
+
 @app.get("/sea/zones")
 async def sea_zones() -> dict[str, Any]:
     """Зони району (GeoJSON): зона обмеження, порт, підхідний канал, РЛС, донна антена ГАС."""
@@ -56,7 +64,8 @@ async def ws_sea(ws: WebSocket) -> None:
     """Жива морська обстановка: щосекунди нові положення цілей, події, водоспад ГАС і сигнал вибраної цілі.
 
     Параметри: ?speed=1 (скільки секунд даних за секунду реального часу); ?seed=7 — відтворити
-    той самий сценарій (без seed кожне підключення отримує новий).
+    той самий сценарій (без seed кожне підключення отримує новий); ?load=1000 — додати фонові
+    цілі для перевірки адаптивного відображення під навантаженням (0…2000).
     Клієнт -> сервер: pause / resume / {"type": "speed", "value": 10} / {"type": "select", "id": "U-40" | null}.
     """
     await ws.accept()
@@ -64,7 +73,8 @@ async def ws_sea(ws: WebSocket) -> None:
         seed = int(ws.query_params["seed"])
     except (KeyError, ValueError):
         seed = random.randrange(1, 1_000_000)
-    sim = SeaSimulator(seed=seed, speed=_clamp_speed(ws.query_params.get("speed", 1)))
+    sim = SeaSimulator(seed=seed, speed=_clamp_speed(ws.query_params.get("speed", 1)),
+                       load=_clamp_load(ws.query_params.get("load", 0)))
     outbox: asyncio.Queue[list[Message]] = asyncio.Queue()
     state = {"paused": False, "closed": False}
 
@@ -108,7 +118,9 @@ async def ws_sea(ws: WebSocket) -> None:
             now = loop.time()
             next_tick = max(next_tick + SEA_TICK_S, now)  # після паузи не наздоганяємо пропущене
             if not state["paused"]:
-                await send_all(sim.step(SEA_TICK_S))
+                # Під навантаженням крок важкий: рахуємо його в окремому потоці, щоб сервер
+                # і далі приймав команди (пауза, вибір цілі) та обслуговував інших клієнтів.
+                await send_all(await asyncio.to_thread(sim.step, SEA_TICK_S))
     except (WebSocketDisconnect, RuntimeError):
         pass
     finally:

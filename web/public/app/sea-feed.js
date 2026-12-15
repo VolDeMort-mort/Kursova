@@ -22,7 +22,15 @@
       this.status = 'Підключення…';
       this.paused = false;
       this.ready = false;
+      // Плавний рух знаків між кадрами даних. Інтерфейс вимикає його, коли знаків на екрані багато:
+      // тоді знак одразу стає на нову позицію, і карту не треба перемальовувати 25 разів на секунду.
+      this.smooth = true;
       const url = new URL('/ws/sea?speed=10', location.href);
+      // Параметри сторінки для сервера: ?seed=7 — той самий сценарій, ?load=1000 — навантаження.
+      const page = new URLSearchParams(location.search);
+      for (const key of ['seed', 'load']) {
+        if (page.has(key)) url.searchParams.set(key, page.get(key));
+      }
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
       this.socket = new WebSocket(url);
       this.socket.addEventListener('message', ({ data }) => {
@@ -118,7 +126,7 @@
     }
 
     position({ track, from, started }, now) {
-      const progress = clamp((now - started) / 900);
+      const progress = this.smooth ? clamp((now - started) / 900) : 1;
       const arc = ((track.bearing_deg - from.bearing_deg + 540) % 360) - 180;
       return {
         bearing_deg: (from.bearing_deg + arc * progress + 360) % 360,

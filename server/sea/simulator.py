@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from . import geo, signals
+from .load import LOAD_MAX, background_tracks, load_rng
 from .scenario import GROUP_LABEL, KIND_LABEL, Spawner, describe, fmt_km, initial_tracks, round_bearing, targets_word
 from .tracks import Goto, Track
 
@@ -35,7 +36,7 @@ SEA_LAYERS = ("surface", "subsurface")
 
 
 class SeaSimulator:
-    def __init__(self, seed: int = 7, speed: float = 1.0, start: Optional[datetime] = None):
+    def __init__(self, seed: int = 7, speed: float = 1.0, start: Optional[datetime] = None, load: int = 0):
         self.seed = seed
         self.rng = random.Random(seed)
         self.speed = max(0.1, float(speed))
@@ -43,6 +44,10 @@ class SeaSimulator:
         self.t = 0.0
         self._ids = {"H": 100, "U": 100, "F": 100, "N": 100}
         self.tracks: dict[str, Track] = {tr.id: tr for tr in initial_tracks()}
+        # Навантаження: фонові цілі з власною випадковістю, тож основний сценарій від них не залежить.
+        self.load = max(0, min(LOAD_MAX, int(load)))
+        self.load_rng = load_rng(seed)
+        self.tracks.update((tr.id, tr) for tr in background_tracks(self.load, seed))
         self.spawner = Spawner(self.rng, self._next_id)
         self._ev = 0
         self._groups_flagged: set[str] = set()
@@ -58,6 +63,8 @@ class SeaSimulator:
 
     def _next_id(self, prefix: str) -> str:
         self._ids[prefix] += 1
+        while f"{prefix}-{self._ids[prefix]}" in self.tracks:  # номер уже зайняла фонова ціль
+            self._ids[prefix] += 1
         return f"{prefix}-{self._ids[prefix]}"
 
     def ts(self, t: Optional[float] = None) -> str:
@@ -144,6 +151,7 @@ class SeaSimulator:
             "t": self.ts(),
             "version": 1,
             "speed": self.speed,
+            "load": self.load,
             "tick_s": 1.0,
             "site": {
                 "radar": {"lat": round(lat0, 6), "lon": round(lon0, 6)},
@@ -170,8 +178,8 @@ class SeaSimulator:
     def _btr_sources(self, back_s: float = 0.0) -> list[tuple[float, float, bool]]:
         out = []
         for tr in self.tracks.values():
-            if tr.layer not in SEA_LAYERS:
-                continue  # ГАС чує лише морські цілі
+            if tr.layer not in SEA_LAYERS or tr.background:
+                continue  # ГАС чує лише морські цілі; фонові цілі навантаження водоспад не засмічують
             level = signals.SONAR_LEVEL.get(tr.kind, 0.3)
             if level <= 0:
                 continue
@@ -336,9 +344,10 @@ class SeaSimulator:
 
     def _engage_step(self, dt: float) -> None:
         """Свої бойові одиниці вражають ворожі цілі в радіусі дії; уражена ціль зникає з карти (подія — при видаленні)."""
-        shooters = [(tr, WEAPONS[tr.kind]) for tr in self.tracks.values() if tr.aff == "friend" and tr.kind in WEAPONS]
+        shooters = [(tr, WEAPONS[tr.kind]) for tr in self.tracks.values()
+                    if tr.aff == "friend" and tr.kind in WEAPONS and not tr.background]
         for tr in self.tracks.values():
-            if tr.aff != "hostile" or tr.remove_reason:
+            if tr.aff != "hostile" or tr.remove_reason or tr.background:
                 continue
             for shooter, (layers, reach_km, p_per_s) in shooters:
                 if tr.layer in layers and geo.dist(tr.pos, shooter.pos) <= reach_km and self.rng.random() < p_per_s * dt:
@@ -351,7 +360,7 @@ class SeaSimulator:
         if self._ais_timer > 0:
             return []
         self._ais_timer = self.rng.uniform(420, 720)
-        cand = [tr for tr in self.tracks.values() if tr.layer == "surface" and tr.aff == "neutral" and tr.ais]
+        cand = [tr for tr in self.tracks.values() if tr.layer == "surface" and tr.aff == "neutral" and tr.ais and not tr.background]
         if not cand:
             return []
         tr = self.rng.choice(cand)
@@ -375,9 +384,10 @@ class SeaSimulator:
             for tr in self.spawner_new_since(dt):
                 events.extend(self._on_new(tr))
             for tr in list(self.tracks.values()):
-                tr.behavior.step(tr, dt, self.rng)
+                rng = self.load_rng if tr.background else self.rng
+                tr.behavior.step(tr, dt, rng)
                 if not tr.remove_reason:
-                    tr.steer(dt, self.rng)
+                    tr.steer(dt, rng)
                     tr.move(dt)
                     if tr.range_km > geo.AREA_RADIUS_KM:
                         tr.remove_reason = "left"

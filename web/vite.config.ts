@@ -1,8 +1,4 @@
-import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
-
-// Застосунок читає зони з ../shared, тому dev-серверу треба дозволити доступ туди.
-const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
 // Python-сервер за замовчуванням; змінюється через VITE_WS_URL у .env.local (напр., інший порт).
 const DEFAULT_WS_URL = 'ws://127.0.0.1:8000/ws';
@@ -20,17 +16,8 @@ export default defineConfig(({ mode }) => {
   return {
     server: {
       port: 5173,
-      fs: { allow: [repoRoot] },
       proxy: {
         '/ws/sea': { target: seaProxyTarget(env.VITE_WS_URL || DEFAULT_WS_URL), ws: true },
-      },
-    },
-    build: {
-      chunkSizeWarningLimit: 1200,
-      rollupOptions: {
-        output: {
-          manualChunks: { ol: ['ol'], milsymbol: ['milsymbol'] },
-        },
       },
     },
   };

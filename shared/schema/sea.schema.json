@@ -63,6 +63,7 @@
         "t": { "$ref": "#/$defs/Timestamp" },
         "version": { "const": 1 },
         "speed": { "type": "number" },
+        "load": { "type": "integer", "minimum": 0, "maximum": 2000, "description": "скільки фонових цілей навантаження (?load=N); 0 — лише основний сценарій" },
         "tick_s": { "type": "number" },
         "site": {
           "type": "object",
