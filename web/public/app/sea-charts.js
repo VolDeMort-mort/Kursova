@@ -341,12 +341,20 @@
         return heatmap(feed.signal, config?.bins, 'Частота, Гц', 'Час ↓', ticks, [], (row, col) =>
           `${tick((col + 0.5) * config.fmax_hz / config.bins)} Гц · ${tick((feed.signal.length - row - 1) * config.row_s)} с тому · `);
       }
-      const rows = (feed.signal[0] ?? []).map((_, index) => feed.signal.map((column) => column[index]));
-      const vmax = feed.settings?.doppler?.vmax_ms;
-      const duration = feed.signal.length * (feed.settings?.doppler?.col_s ?? 0);
-      return heatmap(rows, feed.signal.length, 'Час, с', 'м/с',
-        [tick(-duration), tick(-duration / 2), '0'], vmax ? ['+' + tick(vmax), '0', tick(-vmax)] : [], (row, col) =>
-          `${tick(duration * (1 - (col + 0.5) / feed.signal.length))} с тому · ${tick((vmax ?? 0) * (1 - 2 * (row + 0.5) / rows.length))} м/с · `);
+      // Як LOFAR: по горизонталі частота — доплерівський зсув f = 2·v/λ від −vmax (ліворуч,
+      // ціль віддаляється) до +vmax (праворуч, наближається), по вертикалі час, найновіший рядок унизу.
+      // Сервер шле стовпчики від +vmax до −vmax, тож кожен перевертаємо в рядок.
+      const rows = feed.signal.map((column) => [...column].reverse());
+      const bins = rows[0]?.length ?? 0;
+      const doppler = feed.settings?.doppler;
+      const vmax = feed.signalVmax ?? doppler?.vmax_ms;
+      const khzPerMs = 2 * (doppler?.radar_ghz ?? 9.4) * 1e9 / 299792458 / 1000;
+      const signed = (value, digits) => (value ? (value > 0 ? '+' : '') + value.toFixed(digits).replace('.', ',') : '0');
+      const ticks = vmax ? [-1, -0.5, 0, 0.5, 1].map((fraction) => signed(fraction * vmax * khzPerMs, 1)) : [];
+      return heatmap(rows, bins, 'Доплерівський зсув, кГц', 'Час ↓', ticks, [], (row, col) => {
+        const speed = (vmax ?? 0) * (2 * (col + 0.5) / bins - 1);
+        return `${signed(speed * khzPerMs, 2)} кГц (${signed(speed, 1)} м/с) · ${tick((rows.length - row - 1) * (doppler?.col_s ?? 0))} с тому · `;
+      });
     }
     if (tab === 'subDepth') {
       const selected = sub.find(({ id }) => id === feed.selectedId);

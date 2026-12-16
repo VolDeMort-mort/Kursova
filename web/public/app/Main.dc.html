@@ -529,7 +529,9 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
       <span style="{{stationLabelStyle}}">{{stationLabel}}</span>
       </sc-if>
 
+      <canvas ref="{{setCanvas}}" aria-hidden="true" style="{{canvasStyle}}"></canvas>
       <sc-for list="{{objects}}" as="o" hint-placeholder-count="21">
+        <sc-if value="{{o.dom}}" hint-placeholder-val="{{ true }}">
         <sc-if value="{{o.sectorMatch}}"><span aria-hidden="true" class="sector-highlight" style="{{o.sectorPosition}}"></span></sc-if>
         <sc-for list="{{o.trail}}" as="dot">
           <span aria-hidden="true" style="{{dot.style}}"></span>
@@ -547,9 +549,6 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
         <sc-if value="{{o.isNew}}" hint-placeholder-val="{{ false }}">
           <div aria-hidden="true" style="{{o.newRingStyle}}"></div>
         </sc-if>
-        <sc-if value="{{o.focused}}" hint-placeholder-val="{{ false }}">
-          <div aria-hidden="true" class="focus-marker" style="{{o.focusStyle}}"></div>
-        </sc-if>
         <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" style="{{o.symbolStyle}}"><path d="{{o.fillD}}" fill="{{o.fill}}" opacity="{{o.opacity}}"></path><path d="{{o.haloD}}" fill="none" stroke="rgba(6,14,20,0.75)" stroke-width="4" stroke-linejoin="round"></path><path d="{{o.strokeD}}" fill="none" stroke="{{o.stroke}}" stroke-width="{{o.strokeWidth}}" stroke-linejoin="round"></path><g transform="{{o.glyphT}}"><path d="{{o.glyphF}}" fill="#0B1A24"></path><path d="{{o.glyphS}}" fill="none" stroke="#0B1A24" stroke-width="1.2" stroke-linecap="round"></path></g></svg>
         <sc-if value="{{o.isNew}}" hint-placeholder-val="{{ false }}">
           <span style="{{o.badgeStyle}}">Н</span>
@@ -557,13 +556,17 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
         <sc-if value="{{o.hasLabel}}" hint-placeholder-val="{{ true }}">
           <span style="{{o.labelStyle}}">{{o.label}}</span>
         </sc-if>
-        <button type="button" aria-label="{{o.aria}}" onClick="{{o.pick}}" style="{{o.hitStyle}}"></button>
+        </sc-if>
+        <sc-if value="{{o.focused}}" hint-placeholder-val="{{ false }}">
+          <div aria-hidden="true" class="focus-marker" data-focus="1" style="{{o.focusStyle}}"></div>
+        </sc-if>
+        <button type="button" data-mark="{{o.id}}" aria-label="{{o.aria}}" onClick="{{o.pick}}" style="{{o.hitStyle}}"></button>
       </sc-for>
 
       <sc-for list="{{clusters}}" as="group">
-        <button type="button" class="demo-cluster" data-nodrag="1" aria-label="{{group.label}}" aria-expanded="{{group.expanded}}" onClick="{{group.toggle}}" style="{{group.position}}">{{group.count}}</button>
+        <button type="button" class="demo-cluster" data-nodrag="1" data-cluster="{{group.key}}" aria-label="{{group.label}}" aria-expanded="{{group.expanded}}" onClick="{{group.toggle}}" style="{{group.position}}">{{group.count}}</button>
         <sc-if value="{{group.open}}">
-          <div class="demo-cluster-list" data-nodrag="1" role="group" aria-label="Обʼєкти в групі" style="{{group.listPosition}}">
+          <div class="demo-cluster-list" data-nodrag="1" data-cluster="{{group.key}}" role="group" aria-label="Обʼєкти в групі" style="{{group.listPosition}}">
             <sc-for list="{{group.members}}" as="member">
               <button type="button" class="{{member.cssClass}}" onClick="{{member.pick}}">{{member.name}}</button>
             </sc-for>
@@ -755,7 +758,7 @@ a{color:var(--ui-link)}a:hover{color:var(--ui-link-hover)}
                 <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><span style="width: 18px; height: 18px; box-sizing: border-box; border: 2.5px solid #C27A00; border-radius: 50%"></span><span style="padding: 0 3px; font: 700 10px/14px 'IBM Plex Mono', monospace; color: #FFFFFF; background: #C27A00; border-radius: 2px">Н</span></span><span>нова ціль</span></div>
                 <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><span style="width: 22px; height: 0; border-top: 1.5px solid var(--ui-ink-2)"></span></span><span>вектор руху</span></div>
                 <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><span style="min-width: 22px; height: 20px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--ui-ink); border-radius: 10px; font: 600 11px 'IBM Plex Mono', monospace">5</span></span><span>група близьких цілей при віддаленні, а коли цілей дуже багато — і в основному масштабі (натисніть, щоб побачити список); противник, нові, небезпечні й вибрана ціль у групу не потрапляють</span></div>
-                <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><svg aria-hidden="true" width="22" height="14" viewBox="0 0 22 14"><circle cx="2" cy="11" r="1.4" fill="currentColor" opacity="0.4"></circle><circle cx="6" cy="9" r="1.4" fill="currentColor" opacity="0.6"></circle><path d="M11 7 L20 2" stroke="currentColor" stroke-width="1.5"></path><circle cx="11" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="1.5"></circle></svg></span><span>коли знаків на екрані багато або карту сильно віддалено, сліди, вектори й підписи лишаються лише в противника, нових, небезпечних і вибраної цілі; знаки тоді рухаються раз на секунду</span></div>
+                <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><svg aria-hidden="true" width="22" height="14" viewBox="0 0 22 14"><circle cx="2" cy="11" r="1.4" fill="currentColor" opacity="0.4"></circle><circle cx="6" cy="9" r="1.4" fill="currentColor" opacity="0.6"></circle><path d="M11 7 L20 2" stroke="currentColor" stroke-width="1.5"></path><circle cx="11" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="1.5"></circle></svg></span><span>коли знаків на екрані багато або карту сильно віддалено, сліди, вектори й підписи лишаються лише в противника, нових, небезпечних і вибраної цілі</span></div>
                 <div class="dock-row help-note-row"><span class="help-note-sample" aria-hidden="true"><span class="focus-sample"></span></span><span>вибрана ціль</span></div>
               </section>
               <section class="dock-section">
@@ -923,9 +926,9 @@ const THREAT_FLASH_MS = 1600;
 const THREAT_TOAST_MS = 8000;
 
 // Продуктивність і рівні деталізації. «Знаків на екрані» — окремі цілі й групи, що потрапили в межі карти.
-const FRAME_MS = 40;            // кадр плавного руху (25 разів на секунду)
-const IDLE_FRAME_MS = 1000;     // без плавного руху: перемальовування раз на секунду (вік треків, таймери)
-const SMOOTH_MAX_OBJECTS = 300; // більше цілей — без плавного руху: знак стає на нову позицію раз на секунду
+const FRAME_MS = 40;            // DOM-режим: кадр плавного руху (25 разів на секунду)
+const IDLE_FRAME_MS = 1000;     // перемальовування сторінки раз на секунду (вік треків, таймери); на canvas знаки рухає цикл малювання
+const SMOOTH_MAX_OBJECTS = 300; // DOM-режим: більше цілей — без плавного руху, знак стає на нову позицію раз на секунду
 const DENSE_GROUP_MIN = 300;    // більше цілей — групування діє й в основному масштабі
 const DENSE_GROUP_ZOOM_STEPS = 1; // …і ще на стільки кроків наближення; далі групи розпадаються
 const DETAIL_FULL_MAX = 150;    // більше знаків — сліди, вектори й підписи лише в пріоритетних цілей
@@ -948,7 +951,7 @@ const CHART_ABOUT = {
   wind: 'Швидкість вітру за годинами сценарію. Сильний вітер посилює хвилювання й ускладнює роботу малих катерів і безекіпажних човнів.',
   waves: 'Висота хвиль за годинами сценарію. Сильне хвилювання маскує малі цілі на радарі й обмежує дії малих суден.',
   subBtr: 'Пеленгаційна діаграма гідроакустичної станції: по горизонталі пеленг, по вертикалі час, найновіші рядки внизу. Яскравість — сила шуму з цього напрямку. Підводне джерело видно як яскраву лінію, а її нахил показує, як змінюється пеленг на нього.',
-  doppler: 'Доплерівська спектрограма вибраної цілі за останні секунди: по горизонталі час, по вертикалі радіальна швидкість у м/с, яскравість — сила відбитого сигналу. Кожен тип цілі має свій «підпис»: корпус судна дає рівну лінію, гвинти й лопаті — бічні смуги чи спалахи, тож за формою сліду ціль можна розпізнати.',
+  doppler: 'Доплерівська спектрограма вибраної цілі за останні секунди: по горизонталі доплерівський зсув частоти відбитого сигналу РЛС у кілогерцах (РЛС 9,4 ГГц: 1 кГц ≈ 16 м/с радіальної швидкості; праворуч «+» — ціль наближається, ліворуч «−» — віддаляється), по вертикалі час, найновіші рядки внизу, яскравість — сила відбиття. Головна лінія — корпус: її положення по горизонталі відповідає швидкості цілі до РЛС. У суден вона гойдається на хвилях і ненадовго розмивається, коли ніс бʼється об хвилю; слабка смуга біля нуля — відбиття від моря. Лопатки двигуна літака й гвинт БпЛА дають бічні лінії, лопаті гелікоптера — широку смугу, колеса — смугу від нуля до подвоєної швидкості машини.',
   lofar: 'Спектрограма шуму вибраного підводного контакту (LOFAR): по горизонталі частота в герцах, по вертикалі час. Стійкі яскраві вертикальні лінії — тональні складові від гвинтів і механізмів; за їхніми частотами розпізнають тип джерела.',
   subDepth: 'Розріз контакту: де по глибині й дальності може бути підводна ціль. Точка — найімовірніше положення, пунктирний прямокутник — межі невизначеності глибини й дальності за даними ГАС.',
 };
@@ -988,8 +991,164 @@ const SIGN_SAMPLE = { air: 'uav', ground: 'truck' };
 // Рамки підводних цілей відкриті згори, тож силует трохи піднімаємо.
 const SUB_GLYPH_SHIFT = 'translate(0,-2.5)';
 
+
+// --- Цілі на canvas ------------------------------------------------------------------------
+// Знаки, сліди, вектори, кільця й підписи всіх цілей малюються на одному полотні: тисячі цілей не
+// перетворюються на десятки тисяч елементів сторінки, а плавний рух не потребує перебудови React.
+// Вигляд той самий, що й у DOM-режимі (?render=dom): ті самі SVG-шляхи, кольори, розміри й порядок.
+// Кнопки цілей (кліки, клавіатура, екранні читачі), рамка вибору й групи лишаються елементами сторінки
+// і зсуваються щокадру разом із полотном.
+const RENDER_MODE = new URLSearchParams(location.search).get('render') === 'dom' ? 'dom' : 'canvas';
+const CANVAS_MARGIN_PX = CULL_MARGIN_PX;  // полотно ширше за карту на той самий запас, з яким цілі малюються в DOM
+const SYMBOL_PX = 26;                     // рамка знака 26×26, як у SVG
+const SPRITE_PAD_PX = 8;                  // запас навколо знака на обвідку й тінь
+const MAP_LABEL = { size: 13, weight: 600, lineHeight: 1.35, padX: 4, padY: 1, border: 1, dx: 17, aboveDx: -40, aboveDy: -26,
+  bg: 'rgba(255,255,255,0.92)', line: 'rgba(28,35,40,0.35)' };
+const NEW_BADGE = { font: "700 10px 'IBM Plex Mono', monospace", height: 14, padX: 3, dx: 8, dy: -20, radius: 2, bg: '#C27A00', ink: '#FFFFFF', text: 'Н' };
+const ZONE_RING = { r: 17, width: 2, color: '#D64545' };          // коло 36 px, рамка 2 px
+const NEW_RING = { r: 17.75, width: 2.5, color: '#C27A00' };      // коло 38 px, рамка 2,5 px
+const SECTOR_RING = { r: 18.5, width: 2, haloR: 20.5, haloWidth: 2 };  // коло 39 px, рамка 2 px і тінь 2 px
+const TRAIL_DOT = { size: 3, satRing: 'rgba(6,14,20,0.6)' };
+const SYMBOL_HALO = { color: 'rgba(6,14,20,0.75)', width: 4 };
+const GLYPH_INK = '#0B1A24';
+const SAT_SYMBOL_SHADOW = { color: 'rgba(0,0,0,0.6)', dy: 1, blur: 2 };
+const SAT_VECTOR_SHADOW = { color: 'rgba(0,0,0,0.9)', blur: 1 };
+const DASH = (w) => [3 * w, 3 * w];  // пунктир рамки, як у браузера: штрих і проміжок по три товщини
+
+const pathCache = new Map();
+const path2d = (d) => {
+  let p = pathCache.get(d);
+  if (!p) pathCache.set(d, p = new Path2D(d));
+  return p;
+};
+// Знак малюється один раз у спрайт (з тінню на супутнику) і далі лише копіюється.
+const spriteCache = new Map();
+function symbolSprite(sym, satellite, dpr) {
+  const key = [sym.fillD, sym.fill, sym.opacity, sym.haloD, sym.strokeD, sym.stroke, sym.strokeWidth, sym.glyphF, sym.glyphS, sym.glyphT, satellite, dpr].join('|');
+  let sprite = spriteCache.get(key);
+  if (sprite) return sprite;
+  const scale = satellite ? SAT_SCALE : 1;
+  const box = SYMBOL_PX + 2 * SPRITE_PAD_PX;
+  // Спрайт копіюється піксель у піксель (без перемасштабування, що розмило б обвідку): ширина — парна
+  // кількість пікселів, щоб центр знака припадав на межу пікселів, як у браузера.
+  const px = 2 * Math.ceil(box * scale * dpr / 2);
+  const inset = (px - box * scale * dpr) / 2;
+  const paint = (ctx) => {
+    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, inset, inset);
+    ctx.translate(SPRITE_PAD_PX, SPRITE_PAD_PX);
+    if (sym.fillD) {
+      ctx.globalAlpha = sym.opacity;
+      ctx.fillStyle = sym.fill;
+      ctx.fill(path2d(sym.fillD));
+      ctx.globalAlpha = 1;
+    }
+    ctx.lineJoin = 'round';
+    if (sym.haloD) {
+      ctx.strokeStyle = SYMBOL_HALO.color;
+      ctx.lineWidth = SYMBOL_HALO.width;
+      ctx.stroke(path2d(sym.haloD));
+    }
+    if (sym.strokeD) {
+      ctx.strokeStyle = sym.stroke;
+      ctx.lineWidth = sym.strokeWidth;
+      ctx.stroke(path2d(sym.strokeD));
+    }
+    ctx.lineJoin = 'miter';
+    const shift = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(sym.glyphT || '');
+    if (shift) ctx.translate(Number(shift[1]), Number(shift[2]));
+    if (sym.glyphF) {
+      ctx.fillStyle = GLYPH_INK;
+      ctx.fill(path2d(sym.glyphF));
+    }
+    if (sym.glyphS) {
+      ctx.strokeStyle = GLYPH_INK;
+      ctx.lineWidth = 1.2;
+      ctx.lineCap = 'round';
+      ctx.stroke(path2d(sym.glyphS));
+    }
+  };
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = px;
+  const ctx = canvas.getContext('2d');
+  if (satellite) {
+    // Тінь — від усього знака разом, як CSS drop-shadow; масштабується разом зі знаком.
+    const raw = document.createElement('canvas');
+    raw.width = raw.height = px;
+    paint(raw.getContext('2d'));
+    ctx.shadowColor = SAT_SYMBOL_SHADOW.color;
+    ctx.shadowOffsetY = SAT_SYMBOL_SHADOW.dy * scale * dpr;
+    ctx.shadowBlur = SAT_SYMBOL_SHADOW.blur * scale * dpr;
+    ctx.drawImage(raw, 0, 0);
+  } else {
+    paint(ctx);
+  }
+  sprite = { canvas, size: px / dpr };
+  spriteCache.set(key, sprite);
+  return sprite;
+}
+// Підпис у рамці малюємо один раз у спрайт і далі лише копіюємо: розкладка тексту на полотні дорога
+// (браузер не запамʼятовує її, як для тексту сторінки), а підписи від кадру до кадру ті самі.
+// Вигляд як у DOM: рамка 1 px, поля 1/4 px, висота рядка 1,35.
+const LABEL_CACHE_MAX = 800;
+const labelCache = new Map();
+function labelSprite(text, font, lineHeight, padX, padY, border, bg, line, ink, radius, dpr) {
+  const key = [text, font, lineHeight, padX, padY, border, bg, line, ink, radius, dpr].join('|');
+  let sprite = labelCache.get(key);
+  if (sprite) return sprite;
+  if (labelCache.size >= LABEL_CACHE_MAX) labelCache.clear();
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.font = font;
+  const m = ctx.measureText(text);
+  const w = m.width + 2 * (padX + border);
+  const h = lineHeight + 2 * (padY + border);
+  canvas.width = Math.ceil(w * dpr);
+  canvas.height = Math.ceil(h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);  // зміна розміру скинула стан контексту
+  ctx.fillStyle = bg;
+  if (radius) {
+    ctx.beginPath();
+    ctx.roundRect(0, 0, w, h, radius);
+    ctx.fill();
+  } else {
+    ctx.fillRect(0, 0, w, h);
+  }
+  if (border) {
+    ctx.strokeStyle = line;
+    ctx.lineWidth = border;
+    ctx.strokeRect(border / 2, border / 2, w - border, h - border);
+  }
+  const ascent = m.fontBoundingBoxAscent ?? m.actualBoundingBoxAscent;
+  const descent = m.fontBoundingBoxDescent ?? m.actualBoundingBoxDescent;
+  ctx.font = font;
+  ctx.fillStyle = ink;
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(text, border + padX, border + padY + (lineHeight - ascent - descent) / 2 + ascent);
+  sprite = { canvas, w: canvas.width / dpr, h: canvas.height / dpr };
+  labelCache.set(key, sprite);
+  return sprite;
+}
+const textBox = (ctx, dpr, text, left, top, font, lineHeight, padX, padY, border, bg, line, ink, radius = 0) => {
+  const sprite = labelSprite(text, font, lineHeight, padX, padY, border, bg, line, ink, radius, dpr);
+  ctx.drawImage(sprite.canvas, left, top, sprite.w, sprite.h);
+};
+const ring = (ctx, x, y, r, width, color) => {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, 2 * Math.PI);
+  ctx.lineWidth = width;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+};
+
 class Component extends DCLogic {
   componentDidMount() {
+    // Підписи на полотні — шрифтом інтерфейсу; коли він завантажиться, міряємо текст наново й перемальовуємо.
+    const fontsChanged = () => {
+      labelCache.clear();
+      this.drawMap();
+    };
+    document.fonts?.ready.then(fontsChanged);
+    document.fonts?.addEventListener?.('loadingdone', fontsChanged);
     // Кілька повідомлень, що прийшли разом (кадр, події, водоспад), — одне перемальовування.
     this.seaFeed = new window.SeaDemoFeed(() => {
       if (this.frameRequest) return;
@@ -999,10 +1158,11 @@ class Component extends DCLogic {
         this.setState({ receivedAt: this.lastFrameAt });
       });
     });
-    // Годинник: часто — лише коли є плавний рух (знаків на екрані небагато), інакше раз на секунду.
+    // Годинник: часто — лише в DOM-режимі з плавним рухом (цілей небагато), інакше раз на секунду.
+    // На canvas знаки рухає власний цикл малювання (animateMap), сторінку перебудовувати не треба.
     this.clock = setInterval(() => {
       const now = performance.now();
-      const smooth = this.seaFeed?.smooth && !this.seaFeed?.paused;
+      const smooth = !this.scene?.canvas && this.seaFeed?.smooth && !this.seaFeed?.paused;
       if (!smooth && now - (this.lastFrameAt ?? 0) < IDLE_FRAME_MS) return;
       this.lastFrameAt = now;
       this.setState({ frameAt: now });
@@ -1011,11 +1171,21 @@ class Component extends DCLogic {
   componentWillUnmount() {
     clearInterval(this.clock);
     cancelAnimationFrame(this.frameRequest);
+    cancelAnimationFrame(this.drawLoop);
+    this.resizeObserver?.disconnect();
     this.seaFeed?.close();
     this.wheelSurface?.removeEventListener('wheel', this.wheelListener);
   }
   attachMapLayer(layer) {
     this.layer = layer;
+    if (layer && !this.resizeObserver && window.ResizeObserver) {
+      // Розмір карти запамʼятовуємо тут: читати його щокадру — це примусове перекомпонування сторінки.
+      this.resizeObserver = new ResizeObserver(() => {
+        this.mapSize = { W: layer.clientWidth, H: layer.clientHeight };
+        this.drawMap();
+      });
+      this.resizeObserver.observe(layer);
+    }
     const surface = layer?.parentElement;
     if (!surface || surface === this.wheelSurface) return;
     this.wheelListener ??= (event) => this.handleMapWheel(event);
@@ -1024,11 +1194,228 @@ class Component extends DCLogic {
     surface.addEventListener('wheel', this.wheelListener, { passive: false });
   }
   // Після перетягування новий центр уже намальовано: прибираємо тимчасовий зсув шару.
+  // Полотно перемальовуємо одразу, у тому самому кадрі, щоб знаки не відставали від кнопок і тайлів.
   componentDidUpdate() {
     if (this.dragReset && this.layer) {
       this.layer.style.transform = '';
       this.dragReset = false;
     }
+    this.collectMarks();
+    this.drawMap();
+    this.animateMap();
+  }
+
+  // --- Полотно цілей ----------------------------------------------------------------------
+  // Елементи сторінки, що рухаються разом зі знаками: кнопки цілей, рамка вибору, групи.
+  collectMarks() {
+    const layer = this.layer;
+    if (!layer || !this.scene?.canvas) return;
+    this.markEls = new Map([...layer.querySelectorAll('[data-mark]')].map((el) => [el.dataset.mark, el]));
+    this.shifts = new WeakMap();  // перебудова могла переписати style: зсуви ставимо наново
+    this.focusEl = layer.querySelector('[data-focus]');
+    // Кнопка групи й її розкритий список — за ключем групи.
+    this.clusterEls = new Map();
+    for (const el of layer.querySelectorAll('[data-cluster]')) {
+      const key = el.dataset.cluster;
+      if (!this.clusterEls.has(key)) this.clusterEls.set(key, []);
+      this.clusterEls.get(key).push(el);
+    }
+    if (this.mapCss) return;  // шрифт і кольори підсвітки сектора однакові в обох темах
+    const css = getComputedStyle(layer);
+    this.mapCss = {
+      font: css.getPropertyValue('--font-ui').trim() || 'sans-serif',
+      sectorRing: css.getPropertyValue('--sector-ring').trim(),
+      sectorHalo: css.getPropertyValue('--sector-halo').trim(),
+    };
+  }
+  // Цикл малювання працює, лише поки щось змінюється: знаки переходять на нові позиції або
+  // застарілі треки поступово блякнуть. На паузі цикл зупиняється.
+  animateMap() {
+    if (this.drawLoop || !this.scene?.canvas) return;
+    const tick = () => {
+      this.drawLoop = 0;
+      const busy = this.drawMap();
+      if (busy) this.drawLoop = requestAnimationFrame(tick);
+    };
+    if (this.mapBusy) this.drawLoop = requestAnimationFrame(tick);
+  }
+  // Малює всі цілі; повертає true, якщо наступний кадр буде іншим (рух або блякнення).
+  drawMap() {
+    const canvas = this.canvas;
+    const layer = this.layer;
+    const scene = this.scene;
+    if (!canvas || !layer || !scene) return false;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.mapSize ??= { W: layer.clientWidth, H: layer.clientHeight };
+    const { W, H } = this.mapSize;
+    const M = CANVAS_MARGIN_PX;
+    const cw = Math.round((W + 2 * M) * dpr);
+    const ch = Math.round((H + 2 * M) * dpr);
+    const ctx = canvas.getContext('2d');
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cw, ch);
+    if (!scene.canvas) return (this.mapBusy = false);
+    // Початок координат — центр карти, як «50%» у стилях DOM-режиму.
+    ctx.setTransform(dpr, 0, 0, dpr, (M + W / 2) * dpr, (M + H / 2) * dpr);
+    const feed = this.seaFeed;
+    const now = feed?.pausedAt ?? performance.now();
+    const { K, cx, cy, satellite } = scene;
+    const css = this.mapCss ?? { font: 'sans-serif', sectorRing: '#54C4F1', sectorHalo: '#102735' };
+    const rad = Math.PI / 180;
+    const sxOf = (x) => (x - cx) * K;
+    const syOf = (y) => -(y - cy) * K;
+    // Знаки й рамки підписів — по пікселях екрана, як їх ставить браузер: без розмиття від дробових позицій.
+    const snapX = (v) => Math.round((v + M + W / 2) * dpr) / dpr - M - W / 2;
+    const snapY = (v) => Math.round((v + M + H / 2) * dpr) / dpr - M - H / 2;
+    const ox = sxOf(0);
+    const oy = syOf(0);
+    const labelFont = `${MAP_LABEL.weight} ${MAP_LABEL.size}px ${css.font}`;
+    const labelLine = MAP_LABEL.size * MAP_LABEL.lineHeight;
+    const positions = new Map();
+    let fading = false;
+    const moveEl = (el, dx, dy) => {
+      if (!el) return;
+      // До цілих пікселів екрана, як і знаки: повільні цілі не переписують стилі щокадру.
+      const t = `${Math.round(dx * dpr) / dpr}px ${Math.round(dy * dpr) / dpr}px`;
+      if (this.shifts?.get(el) === t) return;
+      el.style.translate = t;
+      this.shifts?.set(el, t);
+    };
+
+    for (const it of scene.items) {
+      const live = feed?.live(it.id, now);
+      if (!live) continue;
+      const x = Math.sin(live.az * rad) * live.km;
+      const y = Math.cos(live.az * rad) * live.km;
+      positions.set(it.id, [x, y]);
+      const sx = sxOf(x);
+      const sy = syOf(y);
+      const stale = live.stale;
+      if (live.fading) fading = true;
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([]);
+
+      if (it.sectorMatch) {
+        ring(ctx, sx, sy, SECTOR_RING.haloR, SECTOR_RING.haloWidth, css.sectorHalo);
+        ring(ctx, sx, sy, SECTOR_RING.r, SECTOR_RING.width, css.sectorRing);
+      }
+      // Слід: точки 3×3 px, як у DOM (лівий верхній кут — у точці сліду), що далі — то блідіші.
+      it.trail.forEach(([tx, ty], index) => {
+        const dx = sxOf(tx) + TRAIL_DOT.size / 2;
+        const dy = syOf(ty) + TRAIL_DOT.size / 2;
+        ctx.globalAlpha = (10 - index) / 14;
+        if (satellite) ring(ctx, dx, dy, TRAIL_DOT.size / 2 + 0.5, 1, TRAIL_DOT.satRing);
+        ctx.beginPath();
+        ctx.arc(dx, dy, TRAIL_DOT.size / 2, 0, 2 * Math.PI);
+        ctx.fillStyle = it.ink;
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+      if (it.passive) {
+        // Пасивна ГАС: лінія пеленга від антени й еліпс можливого положення.
+        const { kmin, kmax, lineAlpha, soft } = it.passive;
+        ctx.save();
+        ctx.globalAlpha = lineAlpha;
+        ctx.translate(ox, oy);
+        ctx.rotate((live.az - 90) * rad);
+        ctx.setLineDash(DASH(1));
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = it.ink;
+        ctx.beginPath();
+        ctx.moveTo(0, 0.5);
+        ctx.lineTo(Math.round((kmax + 1.5) * K), 0.5);
+        ctx.stroke();
+        ctx.restore();
+        const mid = (kmin + kmax) / 2;
+        const len = Math.round(Math.max(20, (kmax - kmin) * K));
+        const wid = Math.round(Math.max(14, 2 * mid * Math.sin(2.5 * rad) * K));
+        ctx.save();
+        ctx.translate(sxOf(Math.sin(live.az * rad) * mid), syOf(Math.cos(live.az * rad) * mid));
+        ctx.rotate((live.az - 90) * rad);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, len / 2, wid / 2, 0, 0, 2 * Math.PI);
+        ctx.fillStyle = soft;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(0, 0, len / 2 - 0.5, wid / 2 - 0.5, 0, 0, 2 * Math.PI);
+        ctx.setLineDash(DASH(1));
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = it.ink;
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (it.vector && !stale) {
+        const { len, width, dashed, shadow } = it.vector;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate((it.hdg - 90) * rad);
+        if (shadow) {
+          ctx.shadowColor = SAT_VECTOR_SHADOW.color;
+          ctx.shadowBlur = SAT_VECTOR_SHADOW.blur * dpr;
+        }
+        ctx.setLineDash(dashed ? DASH(width) : []);
+        ctx.lineWidth = width;
+        ctx.strokeStyle = it.ink;
+        ctx.beginPath();
+        ctx.moveTo(0, width / 2);
+        ctx.lineTo(len, width / 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.setLineDash([]);
+      if (it.zone && !stale) ring(ctx, sx, sy, ZONE_RING.r, ZONE_RING.width, ZONE_RING.color);
+      const isNew = it.isNew && !stale;
+      if (isNew) ring(ctx, sx, sy, NEW_RING.r, NEW_RING.width, NEW_RING.color);
+      // Спрайт знака запамʼятовуємо в самій цілі сцени: ключ кешу з SVG-шляхів дорогий щокадру.
+      if (it.spriteDpr !== dpr) {
+        it.sprite = symbolSprite(it.symbol, satellite, dpr);
+        it.spriteDpr = dpr;
+      }
+      const sprite = it.sprite;
+      ctx.globalAlpha = live.opacity;
+      // Як у DOM: рамка 26×26 стає по пікселях, знак масштабується навколо її центру.
+      ctx.drawImage(sprite.canvas, snapX(sx - SYMBOL_PX / 2) + SYMBOL_PX / 2 - sprite.size / 2,
+        snapY(sy - SYMBOL_PX / 2) + SYMBOL_PX / 2 - sprite.size / 2, sprite.size, sprite.size);
+      ctx.globalAlpha = 1;
+      if (isNew) {
+        textBox(ctx, dpr, NEW_BADGE.text, snapX(sx + NEW_BADGE.dx), snapY(sy + NEW_BADGE.dy), NEW_BADGE.font, NEW_BADGE.height,
+          NEW_BADGE.padX, 0, 0, NEW_BADGE.bg, '', NEW_BADGE.ink, NEW_BADGE.radius);
+      }
+      const label = it.label + (stale ? ` · без оновлень ${Math.floor(live.updateAge)} с` : '');
+      if ((it.label && (it.labelOn || isNew)) || stale) {
+        const h = labelLine + 2 * (MAP_LABEL.padY + MAP_LABEL.border);
+        const left = it.above ? sx + MAP_LABEL.aboveDx : sx + MAP_LABEL.dx;
+        const top = it.above ? sy + MAP_LABEL.aboveDy : sy - h / 2;
+        textBox(ctx, dpr, label, snapX(left), snapY(top), labelFont, labelLine, MAP_LABEL.padX, MAP_LABEL.padY, MAP_LABEL.border,
+          MAP_LABEL.bg, MAP_LABEL.line, it.labelInk);
+      }
+      moveEl(this.markEls?.get(it.id), sx - sxOf(it.baseX), sy - syOf(it.baseY));
+      if (it.id === scene.selected) moveEl(this.focusEl, sx - sxOf(it.baseX), sy - syOf(it.baseY));
+    }
+    // Групи стоять у середині своїх цілей, як у DOM-режимі.
+    for (const group of scene.clusters) {
+      let x = 0;
+      let y = 0;
+      let n = 0;
+      for (const id of group.ids) {
+        const live = feed?.live(id, now);
+        if (!live) continue;
+        x += Math.sin(live.az * rad) * live.km;
+        y += Math.cos(live.az * rad) * live.km;
+        n++;
+      }
+      if (!n) continue;
+      const dx = (x / n - group.baseX) * K;
+      const dy = -(y / n - group.baseY) * K;
+      for (const el of this.clusterEls?.get(String(group.key)) ?? []) moveEl(el, dx, dy);
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.mapBusy = !!feed && !feed.paused && (feed.moving(now) || fading);
+    return this.mapBusy;
   }
   renderVals() {
     const st = this.state || {};
@@ -1049,6 +1436,8 @@ class Component extends DCLogic {
       && window.seaSector?.index(o.bearing) === activeSector;
     const feed = this.seaFeed;
     const paused = feed?.paused ?? false;
+    // Цілі на canvas (за замовчуванням) або окремими елементами сторінки (?render=dom).
+    const canvasMode = (st.renderMode ?? RENDER_MODE) === 'canvas';
     const ZOOMS = [0.18, 0.28, 0.42, 0.6, 0.8, 1, 1.3, 1.7, 2.2];
     const homeZoom = ZOOMS.indexOf(1);
     const zi = st.zoom ?? homeZoom;
@@ -1391,6 +1780,7 @@ class Component extends DCLogic {
       const [sx, sy] = scr(x, y);
       return Math.abs(sx) <= viewW && Math.abs(sy) <= viewH;
     };
+    const sceneClusters = [];
     const clusters = groups.filter(({ members, x, y }) => members.length > 1 && onScreen(x, y)).map(({ members }) => {
       const x = members.reduce((sum, member) => sum + member.x, 0) / members.length;
       const y = members.reduce((sum, member) => sum + member.y, 0) / members.length;
@@ -1398,8 +1788,10 @@ class Component extends DCLogic {
       const open = members.some(({ object }) => object.id === st.openGroup);
       const [, sy] = scr(x, y);
       const allStale = members.every(({ object }) => object.stale);
+      sceneClusters.push({ key: id, ids: members.map(({ object }) => object.id), baseX: x, baseY: y });
       const opacity = Math.max(...members.map(({ object }) => object.freshnessOpacity ?? 1));
       return {
+        key: id,
         count: members.length,
         label: `Показати обʼєкти в групі, кількість: ${members.length}${allStale ? ', останні відомі позиції' : ''}`,
         expanded: String(open),
@@ -1425,11 +1817,51 @@ class Component extends DCLogic {
     const detailFull = marks <= DETAIL_FULL_MAX && zi >= homeZoom - DETAIL_MIN_ZOOM_STEPS;
     const priority = (o) => o.aff === 'hostile' || (o.mark === 'new' && !o.stale) || o.id === selected ||
       (o.analysis?.threat_level ?? 'none') !== 'none';
-    // Плавний рух — лише коли цілей небагато: кожен кадр обробляє всі цілі, не лише видимі.
-    if (feed) feed.smooth = shown.length <= SMOOTH_MAX_OBJECTS;
+    // Плавний рух. На canvas він завжди: знаки рухає цикл малювання без перебудови сторінки.
+    // У DOM-режимі — лише коли цілей небагато: кожен кадр обробляє всі цілі, не лише видимі.
+    if (feed) feed.smooth = canvasMode || shown.length <= SMOOTH_MAX_OBJECTS;
+    const sceneItems = [];
     const objects = singles.map(({ members }) => {
       const o = members[0].object;
       const detailed = detailFull || priority(o);
+      if (canvasMode) {
+        // Полотно: опис цілі для малювання; на сторінці лишаються кнопка й рамка вибору.
+        const [x, y] = xy(o.az, o.km);
+        const pos = at(x, y);
+        sceneItems.push({
+          id: o.id,
+          baseX: x,
+          baseY: y,
+          symbol: mapSymbolOf(o),
+          ink: INK[o.aff],
+          sectorMatch: sectorMatch(o),
+          trail: feed && lay.trails && detailed && o.aff !== 'neutral' && o.kn > 0
+            ? o.history.map((sample) => xy(sample.bearing_deg, sample.range_km)) : [],
+          passive: o.span ? { kmin: o.span[0], kmax: o.span[1], lineAlpha: satellite ? 0.9 : 0.7, soft: SOFT[o.aff] } : null,
+          vector: lay.vectors && detailed && o.kn > 0 ? {
+            len: o.fr === 'sub' ? o.kn * 4 : Math.max(10, Math.min(60, o.kn * 1.6)),
+            width: satellite ? 2 : 1.5,
+            dashed: o.fr === 'sub',
+            shadow: satellite,
+          } : null,
+          hdg: o.hdg,
+          zone: !!o.analysis?.in_restricted_zone,
+          isNew: o.mark === 'new',
+          label: o.label || '',
+          labelOn: (lay.labels && detailed) || o.aff === 'hostile' || o.id === selected,
+          labelInk: TEXT[o.aff],
+          above: o.mark === 'above',
+        });
+        return {
+          dom: false,
+          id: o.id,
+          focused: o.id === selected,
+          focusStyle: pos,
+          aria: `${o.id}, ${o.type}, ${AFF_LABEL[o.aff]}${o.stale ? ', остання відома позиція' : ''}. Показати картку`,
+          pick: () => { feed?.select(o.id); set({ selected: o.id, cardOpen: true, panel: null }); },
+          hitStyle: pos + 'width:30px;height:30px;transform:translate(-50%,-50%);padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;',
+        };
+      }
       const [x, y] = xy(o.az, o.km);
       const [sx, sy] = scr(x, y);
       const pos = at(x, y);
@@ -1448,6 +1880,8 @@ class Component extends DCLogic {
         });
       }
       const r = {
+        dom: true,
+        id: o.id,
         sectorMatch: sectorMatch(o),
         sectorPosition: pos,
         trail,
@@ -1483,6 +1917,9 @@ class Component extends DCLogic {
       }
       return r;
     });
+
+    // Сцена для полотна: малює її drawMap() щокадру; у DOM-режимі полотно порожнє.
+    this.scene = { canvas: canvasMode, K, cx, cy, satellite, selected, items: sceneItems, clusters: canvasMode ? sceneClusters : [] };
 
     // --- Картка вибраної цілі --------------------------------------------------------------
     const sel = selected ? byId[selected] : null;
@@ -1920,6 +2357,10 @@ class Component extends DCLogic {
       hasDepthChart: !!sel && sel.fr === 'sub' && !!sel.depthRange,
       depthChart,
       setLayer: (el) => this.attachMapLayer(el),
+      setCanvas: this.setCanvasRef ??= (el) => { if (el) this.canvas = el; },
+      canvasStyle: canvasMode
+        ? `position:absolute;left:-${CANVAS_MARGIN_PX}px;top:-${CANVAS_MARGIN_PX}px;width:calc(100% + ${2 * CANVAS_MARGIN_PX}px);height:calc(100% + ${2 * CANVAS_MARGIN_PX}px);pointer-events:none;`
+        : 'display:none;',
       onDown,
       onMove,
       onUp,

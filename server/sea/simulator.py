@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from .environment import demo_environment
 
+import math
 import random
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
@@ -58,6 +59,7 @@ class SeaSimulator:
         self._lofar_acc = 0.0
         self._lofar_idx = 0
         self._btr_idx = 0
+        self._echo_prev: tuple[str, float] = ("", 0.0)  # ціль і її радіальна швидкість на попередньому кроці
 
     # --- службове -----------------------------------------------------------------------------
 
@@ -163,7 +165,8 @@ class SeaSimulator:
             "environment": demo_environment(),
             "kinds": KIND_LABEL,
             "btr": {"az0_deg": signals.BTR_AZ0, "step_deg": signals.BTR_STEP, "bins": signals.BTR_BINS, "row_s": signals.BTR_ROW_S},
-            "doppler": {"vmax_ms": signals.DOPPLER_VMAX, "bins": signals.DOPPLER_BINS, "col_s": signals.DOPPLER_COL_S},
+            "doppler": {"radar_ghz": signals.RADAR_GHZ, "vmax_ms": signals.DOPPLER_VMAX, "bins": signals.DOPPLER_BINS,
+                        "col_s": signals.DOPPLER_COL_S},
             "lofar": {"fmax_hz": signals.LOFAR_FMAX, "bins": signals.LOFAR_BINS, "row_s": signals.LOFAR_ROW_S},
         }
 
@@ -205,10 +208,30 @@ class SeaSimulator:
             return []
         tr = self.tracks[self.selected]
         if tr.layer != "subsurface":
-            cols = [signals.doppler_column(tr.kind, i, tr.seed) for i in range(self._sig_idx - 100, self._sig_idx)]
-            return [{"type": "doppler", "t": self.ts(), "id": tr.id, "history": True, "cols": cols}]
+            # Історія за 10 с: положення цілі відновлюємо назад по прямій, тож лінія корпусу
+            # в історії змінюється так само плавно, як змінювалась би наживо.
+            back = signals.DOPPLER_COL_S * self.speed
+            cols = [signals.doppler_column(tr.kind, i, tr.seed, *self._echo(tr, (self._sig_idx - 1 - i) * back))
+                    for i in range(self._sig_idx - 100, self._sig_idx)]
+            self._echo_prev = (tr.id, self._echo(tr)[0])
+            return [{"type": "doppler", "t": self.ts(), "id": tr.id, "history": True,
+                     "vmax_ms": signals.doppler_span(tr.kind), "cols": cols}]
         rows = [signals.lofar_row(tr.kind, i, tr.seed) for i in range(self._lofar_idx - 40, self._lofar_idx)]
         return [{"type": "lofar", "t": self.ts(), "id": tr.id, "history": True, "rows": rows}]
+
+    @staticmethod
+    def _echo(tr: Track, back_s: float = 0.0) -> tuple[float, float]:
+        """Радіальна швидкість цілі відносно РЛС, м/с (плюс — наближається), і сила відбиття 0..1 за дальністю.
+
+        back_s — на скільки секунд часу даних назад: положення відновлюємо по прямій з поточним курсом.
+        """
+        vx, vy = geo.velocity_km_s(tr.hdg, tr.kn)
+        x, y = tr.x - vx * back_s, tr.y - vy * back_s
+        r = math.hypot(x, y, (tr.alt_m or 0) / 1000)  # похила дальність: повітряна ціль не пролітає крізь РЛС
+        level = max(0.45, min(1.0, 1.15 - r / 40))
+        if r < 1e-6 or tr.kn <= 0:
+            return 0.0, level
+        return -(x * vx + y * vy) / r * 1000.0, level
 
     def _signals(self, real_dt: float) -> list[Message]:
         n = max(1, round(real_dt / signals.DOPPLER_COL_S))
@@ -223,8 +246,16 @@ class SeaSimulator:
         if not tr:
             return []
         if tr.layer != "subsurface":
-            cols = [signals.doppler_column(tr.kind, i, tr.seed) for i in range(start, self._sig_idx)]
-            return [{"type": "doppler", "t": self.ts(), "id": tr.id, "cols": cols}]
+            # Положення цілі сервер оновлює раз на крок, а стовпчики йдуть кожні 0,1 с: радіальну
+            # швидкість між кроками змінюємо плавно, щоб лінія корпусу не стрибала сходинками.
+            v_r, level = self._echo(tr)
+            prev_id, prev = self._echo_prev
+            if prev_id != tr.id:
+                prev = v_r
+            self._echo_prev = (tr.id, v_r)
+            cols = [signals.doppler_column(tr.kind, i, tr.seed, prev + (v_r - prev) * (k + 1) / n, level)
+                    for k, i in enumerate(range(start, self._sig_idx))]
+            return [{"type": "doppler", "t": self.ts(), "id": tr.id, "vmax_ms": signals.doppler_span(tr.kind), "cols": cols}]
         if new_rows:
             rows = [signals.lofar_row(tr.kind, i, tr.seed) for i in range(row0, self._lofar_idx)]
             return [{"type": "lofar", "t": self.ts(), "id": tr.id, "rows": rows}]

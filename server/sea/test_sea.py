@@ -102,6 +102,25 @@ class SeaGeneratorTest(unittest.TestCase):
         lofar = self.sim.select("H-41")[0]
         self.assertEqual((lofar["type"], len(lofar["rows"][0])), ("lofar", signals.LOFAR_BINS))
 
+    def test_doppler_line_at_radial_speed(self) -> None:
+        # Найяскравіший рядок — корпус: він стоїть на радіальній швидкості цілі (± хитавиця).
+        step = 2 * signals.DOPPLER_VMAX / (signals.DOPPLER_BINS - 1)
+        for kind, v_r in (("cargo", 6.0), ("boat", 14.0), ("usv", -12.0), ("truck", 9.0)):
+            for t in range(0, 300, 37):
+                col = signals.doppler_column(kind, t, 3, v_r)
+                peak = signals.DOPPLER_VMAX - step * col.index(max(col))
+                self.assertLess(abs(peak - v_r), 3.0, (kind, t, peak))
+        hist = self.sim.select("U-40")[0]
+        self.assertEqual(hist["vmax_ms"], signals.DOPPLER_VMAX)
+        self.assertEqual(self.sim.select("F-31")[0]["vmax_ms"], signals.doppler_span("fighter"))
+
+    def test_boat_doppler_has_no_full_height_flashes(self) -> None:
+        # Мотор катера працює рівно: жоден стовпчик не світиться на більшу частину висоти.
+        for kind in ("boat", "usv", "patrol", "fishing", "cargo"):
+            for t in range(1200):
+                col = signals.doppler_column(kind, t, 9, 10.0)
+                self.assertLess(sum(v > 0.3 for v in col) / len(col), 0.2, (kind, t))
+
     def test_signal_is_seamless(self) -> None:
         # Той самий відлік дає той самий стовпчик: спектрограма прокручується, а не перемальовується.
         self.assertEqual(signals.doppler_column("usv", 123, 5), signals.doppler_column("usv", 123, 5))

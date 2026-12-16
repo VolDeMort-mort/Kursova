@@ -77,6 +77,7 @@
           }
           for (const id of message.remove ?? []) this.tracks.delete(id);
           this.time = message.t;
+          this.lastDataAt = now;
           this.frameHistory = [...this.frameHistory, {
             time: Date.parse(message.t),
             count: this.tracks.size,
@@ -105,6 +106,7 @@
               sample.started += now - this.pausedAt;
               sample.received += now - this.pausedAt;
             }
+            if (this.lastDataAt !== undefined) this.lastDataAt += now - this.pausedAt;
             this.pausedAt = undefined;
           }
           this.paused = message.paused;
@@ -116,6 +118,7 @@
         case 'lofar':
           if (message.id !== this.selectedId) return;
           this.signalType = message.type;
+          this.signalVmax = message.vmax_ms;  // шкала доплерівської спектрограми цієї цілі, м/с
           this.signal = [...(message.history ? [] : this.signal), ...(message.cols ?? message.rows)].slice(-120);
           break;
         default:
@@ -132,6 +135,27 @@
         bearing_deg: (from.bearing_deg + arc * progress + 360) % 360,
         range_km: from.range_km + (track.range_km - from.range_km) * progress,
       };
+    }
+
+    // Поточна позиція й вік цілі на момент now — для малювання на canvas щокадру, без перебудови списку.
+    live(id, now = this.pausedAt ?? performance.now()) {
+      const sample = this.tracks.get(id);
+      if (!sample) return null;
+      const position = this.position(sample, now);
+      const updateAge = Math.max(0, (now - sample.received) / 1000);
+      return {
+        az: position.bearing_deg,
+        km: position.range_km,
+        updateAge,
+        stale: updateAge >= STALE_AFTER_S,
+        fading: updateAge >= STALE_AFTER_S && updateAge < STALE_AFTER_S + FADE_S,
+        opacity: 1 - (1 - FADE_MIN) * clamp((updateAge - STALE_AFTER_S) / FADE_S),
+      };
+    }
+
+    // Чи рухаються зараз знаки (плавний перехід між кадрами даних триває 900 мс).
+    moving(now = performance.now()) {
+      return this.smooth && !this.paused && this.lastDataAt !== undefined && now - this.lastDataAt < 900;
     }
 
     objects() {
@@ -180,6 +204,7 @@
       this.selectedId = id;
       this.signal = [];
       this.signalType = undefined;
+      this.signalVmax = undefined;
       this.charts.clear();
       if (this.socket.readyState === WebSocket.OPEN) {
         this.socket.send(JSON.stringify({ type: 'select', id }));
